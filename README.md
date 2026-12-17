@@ -55,6 +55,37 @@ npm run start:dev
 
 The API is now on http://localhost:3000.
 
+### Database migrations
+
+Migrations are plain SQL files in `api/db/migrations/`, run by [dbmate](https://github.com/amacneil/dbmate).
+Locally dbmate runs in Docker (the `dbmate` service in `docker-compose.development.yml`), so you only need Docker.
+Run these from `api/`:
+
+```sh
+npm run db:new -- create_users   # creates db/migrations/<timestamp>_create_users.sql
+npm run db:migrate               # applies pending migrations
+npm run db:status                # lists applied and pending migrations
+npm run db:rollback              # undoes the last migration
+```
+
+Each file has an up and a down section:
+
+```sql
+-- migrate:up
+CREATE TABLE users (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  email      text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- migrate:down
+DROP TABLE users;
+```
+
+`db:migrate` also rewrites `api/db/schema.sql`, a dump of the full schema. Commit it with the migration.
+
+Once a migration is deployed, don't edit it: fix mistakes with a new migration.
+
 ### 4. Start the frontend (in another terminal)
 
 ```sh
@@ -74,6 +105,8 @@ Open http://localhost:5173.
 - **API**: every push to `main` that changes `api/` is deployed automatically.
   GitHub Actions builds a Docker image, pushes it to GHCR and restarts it on the Hetzner server.
   See `.github/workflows/api-image.yml`.
+- **Migrations**: before the API starts, the `migrate` service in `docker-compose.production.yml`
+  applies any new migrations from the image. If a migration fails, the new API does not start.
 - **Frontend**: Cloudflare Pages deploys it on its own.
 
 ### One-time setup
@@ -109,6 +142,9 @@ cd /opt/app
 docker compose -f docker-compose.production.yml pull
 docker compose -f docker-compose.production.yml up -d
 ```
+
+Rolling back the API does not undo database migrations. The old API runs against the newer schema,
+so keep migrations backward compatible (add columns and tables; drop them in a later release).
 
 While `API_TAG` is set, automatic deploys keep running that old version.
 To return to the newest version, clear `API_TAG` (it defaults to `latest`) and run the same two commands.

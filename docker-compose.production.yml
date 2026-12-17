@@ -12,9 +12,21 @@ services:
       DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}@postgres:5432/app
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
     depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Applies new SQL migrations from api/db/migrations (baked into the api image),
+  # then exits. The api only starts if this succeeds.
+  migrate:
+    image: ghcr.io/kahaav/hetzner-nestjs-nextjs-claude-template-api:${API_TAG:-latest}
+    command: ["node_modules/.bin/dbmate", "--wait", "--no-dump-schema", "up"]
+    environment:
+      DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}@postgres:5432/app?sslmode=disable
+    depends_on:
       postgres:
         condition: service_healthy
-    restart: unless-stopped
+    restart: "no"
 
   postgres:
     image: postgres:17-alpine

@@ -15,5 +15,18 @@ services:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
 
+  # Runs dbmate on the api's SQL migrations in api/db/migrations.
+  # Use it through the db:* scripts in api/package.json; it never starts with `up`.
+  dbmate:
+    image: ghcr.io/amacneil/dbmate:2
+    profiles: [tools]
+    working_dir: /app
+    environment:
+      DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}@postgres:5432/app?sslmode=disable
+    volumes:
+      - ./api/db:/app/db
+    depends_on:
+      - postgres
+
 volumes:
   postgres_data:
