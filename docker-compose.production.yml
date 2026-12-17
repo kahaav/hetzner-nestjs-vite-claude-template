@@ -1,0 +1,52 @@
+# Production on Hetzner. The frontend is deployed separately to Cloudflare Pages.
+# The api image is built by .github/workflows/api-image.yml and pulled from GHCR.
+#
+# On the server, put this file, the Caddyfile and a .env (see .env.example) in one folder, then:
+#   docker compose -f docker-compose.production.yml pull
+#   docker compose -f docker-compose.production.yml up -d
+
+services:
+  api:
+    image: ghcr.io/kahaav/hetzner-nestjs-nextjs-claude-template-api:${API_TAG:-latest}
+    environment:
+      DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}@postgres:5432/app
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+      POSTGRES_DB: app
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
