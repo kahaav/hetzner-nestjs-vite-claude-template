@@ -29,6 +29,7 @@ jobs:
   # Fixes the api with ESLint and Prettier and commits the result to the branch if anything
   # changed. Fails if lint errors remain that ESLint can't fix.
   quality:
+    name: Code quality assessment
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -73,6 +74,7 @@ jobs:
       - run: npm run lint
 
   test:
+    name: Integration test
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -140,6 +142,7 @@ jobs:
   # Publishes the report, then emails the link and the main numbers to whoever pushed.
   # Needs Settings > Pages > Source set to "GitHub Actions".
   publish-report:
+    name: Publish test report
     needs: test
     if: ${{ !cancelled() && needs.test.outputs.report != '' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
@@ -167,6 +170,7 @@ jobs:
           [Open the full report]($REPORT_URL)"
 
   build:
+    name: Build Docker image
     needs: [quality, test]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -196,6 +200,7 @@ jobs:
   # Pulls the new image on the Hetzner server and restarts the api container.
   # Needs repository secrets HETZNER_HOST, HETZNER_USER and HETZNER_SSH_KEY.
   deploy:
+    name: Deploy to Hetzner
     needs: build
     runs-on: ubuntu-latest
     steps:
