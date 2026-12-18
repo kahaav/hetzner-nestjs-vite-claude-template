@@ -119,7 +119,7 @@ npm run typecheck   # TypeScript
 `npm ci` in `api/` also installs a git pre-commit hook. It runs ESLint and Prettier on the staged API files only,
 fixes what it can, and stops the commit if lint errors remain.
 
-On every push, GitHub Actions runs all three for each app that changed (`.github/workflows/api.yml` and `web.yml`).
+On every push, GitHub Actions runs all three for each app whose code changed (`.github/workflows/api.yml` and `web.yml`).
 If ESLint or Prettier changes any files, it commits them to the branch, so pull before you continue.
 
 ### 4. Start the frontend (in another terminal)
@@ -152,8 +152,9 @@ In both apps, `@/` is the app's own `src/` folder (`@/app.module.js` in the API 
 
 ### How deploys work
 
-- **API**: every push to `main` that changes `api/` is deployed automatically by
-  `.github/workflows/api.yml`. Each step runs only if the one before it succeeded:
+- **API**: every push to `main` that changes the API's source, tests, migrations, dependencies or build config
+  is deployed automatically by `.github/workflows/api.yml` (its `paths` list has the exact files). Other changes,
+  such as docs, start nothing. Each step runs only if the one before it succeeded:
   1. **Code quality**: fixes the code with ESLint and Prettier, and fails if lint or type errors remain.
   2. **Integration tests**: if they fail, the report is published right away and nothing is deployed.
   3. **Build and deploy**: builds a Docker image, pushes it to GHCR and restarts it on the Hetzner server,

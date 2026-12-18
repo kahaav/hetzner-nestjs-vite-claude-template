@@ -8,8 +8,17 @@ name: Workflow - NestJS Api
 on:
   push:
     branches: ["**"]
+    # Only what can change the tests or the image. Other pushes (docs, agent skills, lint config)
+    # start nothing. A new file that the build or the tests need must be added here.
     paths:
-      - "api/**"
+      - "api/src/**"
+      - "api/test/**"
+      - "api/db/**"
+      - "api/package*.json"
+      - "api/tsconfig*.json"
+      - "api/nest-cli.json"
+      - "api/vitest.config.e2e.ts"
+      - "api/Dockerfile"
       - ".dockerignore"
       - "docker-compose.test.yml"
       - ".github/workflows/api.yml"
