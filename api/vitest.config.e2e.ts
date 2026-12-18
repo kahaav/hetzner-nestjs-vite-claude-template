@@ -19,7 +19,6 @@ export default defineConfig({
     coverage: {
       enabled: true,
       include: ['src/**/*.ts'],
-      exclude: ['**/*.spec.ts'],
       reporter: ['text', 'html', 'json-summary'],
       // Inside the HTML report, which shows it under its coverage button.
       reportsDirectory: './test-report/coverage',

@@ -1,15 +1,15 @@
 # @nestjs/authorization recipes
 
-Tutorial and reference: https://docs.nestjs.com/security/authorization.md. Everything marked "checked" ran on Nest 12.5.1 with `@nestjs/authorization` 0.1.4 and `@nestjs/authentication` 0.1.6.
+Tutorial and reference: https://docs.nestjs.com/security/authorization.md. `@Policy()`, `@Can()`, `@Can.Anyone()` and `authorize()` ran in a copy of this project on Nest 12.7 with `@nestjs/authorization` 1.0.0; the snippets are shortened. What's marked "checked" was run by Nest's own skill on 0.1.4.
 
-Contents: register, policies, `before()`, policies with services, route checks, record checks in services, 401 or 403, errors and events, another authentication, testing, production.
+Contents: register, policies, `before()`, policies with services, route checks, record checks in services, 401 or 403, errors and events, testing, production.
 
 ## Register
 
 ```typescript
 @Module({
   imports: [
-    AuthenticationModule.forRoot({ ... }), // first: its guard sets the user that authorization reads
+    AuthenticationModule.forRootAsync({ ... }), // first: its guard sets the user that authorization reads
     AuthorizationModule.forRoot(),          // global module + global guard
     NotesModule,
   ],
@@ -26,26 +26,26 @@ export class AppModule {}
 import { Policy, type PolicyBefore } from '@nestjs/authorization';
 
 @Policy()
-export class NotePolicy implements PolicyBefore<User> {
+export class NotePolicy implements PolicyBefore<UserEntity> {
   constructor(private readonly quotas: QuotaService) {} // a policy is a provider: it can inject services
 
   // Runs ahead of every ability of this policy, on routes and in services alike.
-  before(user: User | null) {
+  before(user: UserEntity | null) {
     if (user?.role === 'admin') return true; // true allows, false denies, nothing lets the ability decide
   }
 
   // Route abilities: the guard has no record, and may have a guest (null).
-  create(user: User | null) {
+  create(user: UserEntity | null) {
     return !!user;
   }
 
   // Record abilities: called from the service with the record.
-  edit(user: User, note: Note) {
-    return note.ownerId === user.id;
+  edit(user: UserEntity, note: NoteEntity) {
+    return note.userId === user.id;
   }
 
   // Abilities may be async; guard, authorize() and can() await them.
-  async createMore(user: User, current: number) {
+  async createMore(user: UserEntity, current: number) {
     return current < (await this.quotas.maxNotesFor(user));
   }
 }
@@ -64,13 +64,13 @@ export class NotePolicy implements PolicyBefore<User> {
 export class NotesController {
   @Post()
   @Can(NotePolicy, 'create') // the guard calls create(user) before the handler
-  create(@Body({ schema: createNoteSchema }) body: CreateNote) { ... }
+  create(@Body() note: NoteRequestDto) { ... }
 
   @Get()
   @Can.Anyone() // anyone authentication lets through; the service decides what each caller sees
   list() { ... }
 
-  // viewNotesOf(user: User | null, userId: string) in the policy: the third argument supplies userId
+  // viewNotesOf(user: UserEntity | null, userId: string) in the policy: the third argument supplies userId
   @Get('users/:userId/notes')
   @Can(NotePolicy, 'viewNotesOf', (context) => [context.switchToHttp().getRequest().params.userId])
   listFor(@Param('userId') userId: string) { ... }
@@ -86,20 +86,24 @@ export class NotesController {
 ```typescript
 @Injectable()
 export class NotesService {
-  constructor(private readonly authorization: AuthorizationService, private readonly context: AuthenticationContext) {}
+  constructor(
+    private readonly notes: NotesRepository,
+    private readonly authorization: AuthorizationService,
+    private readonly context: AuthenticationContext,
+  ) {}
 
-  async edit(id: string, changes: UpdateNote) {
+  async edit(id: number, changes: NotePatchRequestDto): Promise<NoteResponseDto> {
     const user = this.context.requireUser();
-    const note = await this.repository.findById(id);
-    if (!note) throw new NotFoundException();                          // 404 first
-    await this.authorization.authorize(NotePolicy, 'edit', user, note); // 403 (401 for a guest) when denied
-    return this.repository.update(id, changes);
+    const note = await this.notes.findById(id);
+    if (!note) throw new NotFoundException('Note not found'); // 404 first
+    await this.authorization.authorize(NotePolicy, 'edit', user, note); // 403 when denied
+    return toNote(await this.notes.update(id, changes));
   }
 
   async list() {
     const user = this.context.requireUser();
-    const notes = await this.repository.findVisibleTo(user); // filter in the query, not by checking every row
-    return Promise.all(notes.map(async (note) => ({ ...note, canEdit: await this.authorization.can(NotePolicy, 'edit', user, note) })));
+    const notes = await this.notes.findVisibleTo(user.id); // filter in the query, not by checking every row
+    return Promise.all(notes.map(async (note) => ({ ...toNote(note), canEdit: await this.authorization.can(NotePolicy, 'edit', user, note) })));
   }
 }
 ```
@@ -128,45 +132,17 @@ export class DenialLog implements OnModuleInit {
   private readonly logger = new Logger(DenialLog.name);
   constructor(private readonly events: AuthorizationEvents) {}
   onModuleInit() {
-    this.events.events$.subscribe((e) => this.logger.warn('Denied', { policy: e.policy, ability: e.ability, reason: e.reason, userId: (e.user as User | null)?.id }));
+    this.events.events$.subscribe((e) => this.logger.warn('Denied', { policy: e.policy, ability: e.ability, reason: e.reason, userId: (e.user as UserEntity | null)?.id }));
   }
 }
 ```
 
-## Another authentication
-
-- The guard reads the user from `request.user` (and the equivalents for WebSockets, microservices and GraphQL). With another authentication guard (Passport's `AuthGuard()`, your own), register it as `APP_GUARD` in a module imported before `AuthorizationModule`, never with `app.useGlobalGuards()` (those run after every `APP_GUARD`); the order check only goes by class names there, so it logs instead of refusing to start.
-- User elsewhere: `AuthorizationModule.forRoot({ getUser: (context) => ... })`. Authentication with `@UseGuards()` per route: `forRoot({ globalGuard: false })` and `@UseGuards(MyAuthGuard, AuthorizationGuard)`.
-
 ## Testing
 
-```typescript
-// Unit: a policy is a plain class. Calling an ability directly skips before(); test before() on its own.
-const quotas = new QuotaService();
-const policy = new NotePolicy(quotas);
-vi.spyOn(quotas, 'maxNotesFor').mockResolvedValue(1);
-expect(await policy.createMore(alice, 0)).toBe(true);
-expect(await policy.createMore(alice, 1)).toBe(false);
-expect(policy.before({ ...alice, role: 'admin' })).toBe(true);
-
-// Service: the real policy and module, no HTTP. A denial stays an AuthorizationError outside a handler.
-const moduleRef = await Test.createTestingModule({
-  imports: [AuthorizationModule.forRoot()],
-  providers: [
-    NotesService,
-    NotePolicy,
-    { provide: QuotaService, useValue: { maxNotesFor: vi.fn().mockResolvedValue(0) } },
-    { provide: AuthenticationContext, useValue: { requireUser: () => alice } },
-  ],
-}).compile();
-await expect(moduleRef.get(NotesService).create('x')).rejects.toMatchObject({ reason: 'forbidden', ability: 'createMore' });
-```
-
-Checked with Vitest on the scaffold's config. End-to-end, sign in through the real route and check one allowed and one denied request per rule; `.overrideProvider(NotePolicy).useValue(...)` replaces a policy everywhere at once.
+Integration tests only: don't construct a policy or a service in a test. For each rule send one allowed and one refused request, as two signed-in users, and assert 204 or 200 and 403. `createUser()` in `nestjs-testing`'s `references/testing.md` gives you the users; set a role with an SQL `UPDATE`. Never override a policy: the test would then prove nothing about access.
 
 ## Production
 
 - Review every `@Can.Anyone()`: it opens the route to everyone authentication lets through, so its service must authorize.
 - Don't cache responses by URL on routes that check records: `CacheInterceptor` answers before the handler, so it would serve one user's record to another without asking the policy.
-- Hybrid apps: `connectMicroservice(..., { inheritAppConfig: true })`, or `@Can()` on message handlers isn't enforced.
-- Put record checks in services, not controllers, so HTTP handlers, resolvers and queue workers share them.
+- Put record checks in services, not controllers, so HTTP handlers and scheduled jobs share them.

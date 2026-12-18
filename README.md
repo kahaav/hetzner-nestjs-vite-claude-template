@@ -93,12 +93,11 @@ Once a migration is deployed, don't edit it: fix mistakes with a new migration.
 Run these from `api/`:
 
 ```sh
-npm test                          # unit tests
-npm run test:integration          # integration tests, needs Docker
+npm run test:integration          # runs the tests, needs Docker; npm test does the same
 npm run test:integration:report   # opens the HTML report of the last integration run
 ```
 
-The integration tests (`api/test/*.e2e-spec.ts`) get their own empty database from `docker-compose.test.yml`.
+The API has integration tests only, no unit tests. They (`api/test/*.e2e-spec.ts`) get their own empty database from `docker-compose.test.yml`.
 The command starts it on port 5433, applies the migrations, runs the tests and removes it again.
 Your development database is not touched.
 

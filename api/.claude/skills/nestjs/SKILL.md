@@ -1,64 +1,68 @@
 ---
 name: nestjs
-description: NestJS, the TypeScript framework for Node.js backends. How to start a project non-interactively with the Nest CLI, the project layout and module system, where the current docs are, and the mistakes agents make in Nest apps that still pass their tests. Use when creating or extending a NestJS application.
+description: Entry point for NestJS work in this project's api/ folder. The fixed stack (TypeORM, PostgreSQL, dbmate SQL migrations, class-validator DTOs, integration tests only), the layout and module system, where the current docs are, and the mistakes agents make in Nest apps that still pass their tests. Use when creating or extending anything in the API.
 license: MIT
-compatibility: Written for NestJS 12 (@nestjs/core 12.x) on Node.js 20+.
+compatibility: Written for NestJS 12 (@nestjs/core 12.x) on Node.js 22.
 ---
 
-# NestJS
+# NestJS in this project
 
-Nest's APIs move faster than model training data, so what you remember may be a major version behind. Check before relying on memory:
+## Decisions already made
 
-- Which version you're on: `npm ls @nestjs/core` in a project, `npm view @nestjs/core version` for the latest. Use the latest for a new project.
+Don't replace these or add a second way of doing the same thing:
 
-- https://docs.nestjs.com/llms.txt indexes every chapter. Each chapter is plain markdown at its URL plus `.md`, e.g. https://docs.nestjs.com/controllers.md. Fetch the one chapter you need, not `llms-full.txt`. Find the page in the index rather than from memory: remembered paths (`/techniques/...`) are from older versions; most redirect to the current chapter, but some topics moved or split.
-- Nest has first-party packages for most backend needs (auth, permissions, databases, config, rate limiting, OpenAPI, health checks, queues, scheduling). Check them before writing your own or adding another library. The other skills in this package cover the common ones.
+| Concern | This project uses | Skill |
+| --- | --- | --- |
+| Tests | Integration tests only: `test/*.e2e-spec.ts` against a real PostgreSQL. **Never write unit tests** (`*.spec.ts`) | `nestjs-testing` |
+| Schema | Plain SQL migrations in `db/migrations/`, run by dbmate. TypeORM never changes the schema | `nestjs-data` |
+| Data access | TypeORM entities behind a repository class per feature, on PostgreSQL | `nestjs-data` |
+| Validation | class-validator DTO classes and the global `ValidationPipe` in `src/app.module.ts` | `nestjs-feature` |
+| Sign-in | Bearer JWTs with `@nestjs/authentication`, signed with `JWT_SECRET` | `nestjs-auth` |
+| HTTP | The Express adapter | `nestjs-feature` |
+| Production | One Docker container behind Caddy on a Hetzner server | `nestjs-production` |
 
-## Start a project
+`src/books/` with `test/books.e2e-spec.ts` is the reference feature. When a skill and the code disagree, follow the code.
 
-In an empty folder:
+## Check before relying on memory
 
-```bash
-npx @nestjs/cli new . --skip-git --package-manager npm
-```
+Nest's APIs move faster than model training data, so what you remember may be a major version behind.
 
-Without a TTY (an agent's shell) it asks nothing: it creates an ESM project with Vitest and installs dependencies. `--minimal` creates a one-file app (`src/main.ts`). `npm start` runs `nest start`, which compiles first.
+- https://docs.nestjs.com/llms.txt indexes every chapter. Each chapter is plain markdown at its URL plus `.md`, e.g. https://docs.nestjs.com/controllers.md. Fetch the one chapter you need, not `llms-full.txt`. Find the page in the index rather than from memory: remembered paths (`/techniques/...`) are from older versions.
+- The docs show unit tests, TypeORM's own migrations, `synchronize: true` and Zod schemas. Translate those examples to the decisions above instead of copying them.
+- Nest has first-party packages for most backend needs (permissions, rate limiting, health checks, scheduling). Check them before writing your own or adding another library. [references/docs-map.md](references/docs-map.md) lists them.
 
-It also sets up `@nestjs/observe` (`--no-observe` skips it), which sends nothing until the project is linked. Once the project exists, tell the user to run `npx @nestjs/observe link` in it: they approve a code in the browser (signing up for free if needed), and it writes the key pair into `.env`. If they ask you to run it, run it with `--no-browser` in the background and pass on the address and the code it prints. Never write the keys yourself.
+## Structure and module system
 
-Write modules, controllers and services as files yourself (`nestjs-feature` shows the shape); register each in its module. `nest generate` is optional: `npx nest g module|controller|service <name> --no-spec` creates a stub and registers it, which helps when you're unsure where it goes. `nest g resource` makes a CRUD scaffold of stubs, DTOs and an entity class; use it only when you want exactly that, and pass `--type rest --crud` so it doesn't prompt.
+Where every file goes is in `nestjs-feature`, "Project structure". Load it before you create a file.
 
-The scaffold comes with an `AGENTS.md`; read it in an existing project, along with `package.json` and `nest-cli.json`.
-
-## Layout and module system
-
-- `src/main.ts` bootstraps (`NestFactory.create(AppModule)`, global pipes, `app.listen(process.env.PORT ?? 3000)`); `src/app.module.ts` imports the feature modules.
-- One folder per feature: `src/notes/notes.module.ts`, `notes.controller.ts` (HTTP only), `notes.service.ts` (rules), a repository (queries), DTOs (`CreateNoteDto`) or schemas next to them. Share a provider by adding it to its module's `exports` and importing that module. Where code goes, how to split modules and what to avoid: `nestjs-feature`'s `structure.md`.
-- Projects from `nest new` are ESM (`"type": "module"`), and Nest's packages are ESM only: relative imports end in `.js` (`import { NotesService } from './notes.service.js'`), there's no `__dirname` (use `import.meta.dirname`), tests use `vi.fn()`, not `jest.fn()`. Follow what an existing project uses.
-- Run through the Nest CLI or `tsc`, not `tsx`: `tsx` emits no decorator metadata, so providers injected by type arrive as `undefined`.
-- **Never `import type` a class you inject.** Dependency injection reads the constructor's parameter types at run time; a type-only import erases them, and the app stops at startup with `Nest can't resolve dependencies of the NotesService (?)`. Linters and auto-fixers (`consistent-type-imports`) make this change on their own. The opposite holds for plain types in decorated signatures (`Request` from express, `RawBodyRequest`): with `isolatedModules`, TypeScript requires `import type` there (error TS1272).
+- `src/main.ts` bootstraps; `src/app.module.ts` imports the feature modules and registers the global `ValidationPipe`.
+- Import from `src/` with the `@/` alias, and end project imports in `.js`: `import { BooksService } from '@/books/books.service.js'`. The project is ESM, so there's no `__dirname` (use `import.meta.dirname`).
+- Arrow functions, not `function`; ESLint enforces it. Class methods are fine.
+- Write modules, controllers and services as files yourself and register each in its module. If you use `nest generate`, it creates no spec files (`nest-cli.json` turns them off); don't use `nest g resource`.
+- Run through the Nest CLI, not `tsx`: `tsx` emits no decorator metadata, so providers injected by type arrive as `undefined`.
+- **Never `import type` a class you inject, or a DTO class a controller uses.** Both are read from the parameter types at run time. A type-only import of an injected class stops the app at startup with `Nest can't resolve dependencies of the BooksService (?)`; a type-only import of a DTO silently turns its validation off. The opposite holds for plain types in decorated signatures (`Request` from express): with `isolatedModules`, TypeScript requires `import type` there (error TS1272).
 
 ## Mistakes that pass tests
 
-Coding agents make these in Nest apps whose tests all pass:
+- **Sign-in leaks which emails exist.** Returning early for an unknown email answers faster than checking a password. Use `PasswordHasher.verify(password, user?.passwordHash)`, which checks a dummy hash when there's no user (`nestjs-auth`).
+- **`@Post()` answers 201.** A POST that creates nothing (sign-in, actions, searches) needs `@HttpCode(200)`.
+- **`@IsOptional()` lets `null` through.** class-validator skips every rule for `null`, so `{"title": null}` reaches the database and fails with a 500. See `nestjs-feature`'s `references/validation.md`.
+- **A short `JWT_SECRET`.** It needs at least 32 bytes, or the app stops at startup. Never hash or pad it to fit.
+- **The web app still has the old DTO.** Request and response DTOs are declared again in `web/src/dtos/`, and nothing checks that they match. Change both together.
+- **Stopping servers.** Start a server in the background, note its PID and stop that PID. Never kill by name (`pkill -f nest`): it matches other projects' processes on the machine.
 
-- **Sign-in leaks which emails exist.** Hand-assembled sign-in (`@nestjs/jwt` + bcrypt) returns early for an unknown email (`if (!user || !(await bcrypt.compare(...))) throw`), so unknown emails answer faster. Use `@nestjs/authentication`'s `PasswordHasher.verify(password, user?.passwordHash)`, which checks a dummy hash when there's no user. See the `nestjs-auth` skill.
-- **`@Post()` answers 201.** A POST that creates nothing (sign-in, actions, searches) needs `@HttpCode(200)` or the code it means.
-- **`@IsOptional()` lets `null` through.** class-validator skips every rule for `null`, so `{"title": null}` reaches the database and fails with a 500. For "may be left out, not null", use `@ValidateIf((_, value) => value !== undefined)` instead. Zod's `.optional()` doesn't have this problem.
-- **A short HS256 secret.** `@nestjs/authentication`'s `accessToken.key` needs at least 32 bytes and stops the app at startup otherwise. Never hash or pad a secret to fit: tokens are then signed with a different key and whatever verifies them with the real secret rejects them. The `nestjs-auth` skill covers a secret the task fixes.
-- **The OpenAPI document leaves out its own route.** `SwaggerModule.setup()` serves the document outside Nest's router, so it isn't listed. Add it if the contract says every route is documented (`nestjs-production`).
-- **Stopping servers.** Start a server in the background, note its PID (`npm start > server.log 2>&1 & echo $!`), and stop it with `kill <pid>`, or by its port: `kill $(lsof -ti tcp:3000 -sTCP:LISTEN)`. Never `pkill -f nest` or `pkill -f "npm start"`: they match other projects' processes on the machine.
+## Before you finish
 
-A contract the task fixes (status codes, error bodies, secrets, field names) wins over a package's defaults. Adapt the package, or say what you couldn't do.
+In `api/`: `npm run lint`, `npm run format`, `npm run typecheck` and `npm test` (needs Docker).
 
-When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than broad e2e suites.
+## Other skills
 
-## Other skills in this package
+- `nestjs-feature`: the folder structure, modules, controllers, services, DTOs, status codes, error bodies, Server-Sent Events.
+- `nestjs-data`: migrations, entities, repositories, transactions.
+- `nestjs-testing`: integration tests, their database and their report.
+- `nestjs-auth`: sign-in and permissions.
+- `nestjs-production`: configuration, logs, health checks, rate limiting, OpenAPI, shutdown, deployment.
 
-- `nestjs-feature`: modules, controllers, services, validation (Zod with `@Body({ schema })`, or class-validator), status codes, error bodies, Server-Sent Events.
-- `nestjs-auth`: `@nestjs/authentication` and `@nestjs/authorization`.
-- `nestjs-data`: `@nestjs/drizzle` and `@nestjs/typeorm`.
-- `nestjs-testing`: unit and e2e tests.
-- `nestjs-production`: config, logging, observability (NestJS Observe), health checks, rate limiting, OpenAPI, shutdown, deployment.
+[references/docs-map.md](references/docs-map.md) lists the docs chapter and first-party package for each topic.
 
-More detail: [docs-map.md](docs-map.md) lists the docs chapter for each topic.
+These skills started as Nest's official ones and are adapted to this project. Don't run `npx @nestjs/skills add`: it overwrites them with the originals, which teach unit tests, other ORMs and other migration tools.

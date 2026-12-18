@@ -26,23 +26,23 @@ Share a provider by listing it in one module, exporting it, and importing that m
 ## Tokens for things that aren't classes
 
 ```typescript
-export const NOTES_REPOSITORY = Symbol('NOTES_REPOSITORY');
+export const PAYMENT_PROVIDER = Symbol('PAYMENT_PROVIDER');
 
 @Module({
   providers: [
-    { provide: NOTES_REPOSITORY, useClass: SqlNotesRepository }, // or useValue / useFactory
-    NotesService,
+    { provide: PAYMENT_PROVIDER, useClass: StripePayments }, // or useValue / useFactory
+    OrdersService,
   ],
 })
-export class NotesModule {}
+export class OrdersModule {}
 
 @Injectable()
-export class NotesService {
-  constructor(@Inject(NOTES_REPOSITORY) private readonly repository: NotesRepository) {} // NotesRepository: an interface
+export class OrdersService {
+  constructor(@Inject(PAYMENT_PROVIDER) private readonly payments: PaymentProvider) {} // PaymentProvider: an interface
 }
 ```
 
-An interface or type alias doesn't exist at run time, so injecting one without `@Inject(token)` fails at startup with `?` at that parameter's index.
+An interface or type alias doesn't exist at run time, so injecting one without `@Inject(token)` fails at startup with `?` at that parameter's index. Repositories don't need a token: inject the class, as `BooksService` does.
 
 ## `import type` and dependency injection
 
@@ -67,4 +67,4 @@ Two modules that import each other, or two providers that inject each other, fai
 
 - `onModuleInit()`: after the module's providers are created; `onApplicationBootstrap()`: after every module is initialized. Both may be `async`, and Nest waits for them before listening.
 - Work that needs another module's provider to be ready goes in `onApplicationBootstrap()`.
-- An async factory (`useFactory: async () => ...`) delays everything that injects it until it resolves: the place for "connect, then migrate".
+- An async factory (`useFactory: async () => ...`) delays everything that injects it until it resolves. Never migrate there: dbmate does it before the API starts (`nestjs-data`).

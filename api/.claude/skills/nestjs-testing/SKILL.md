@@ -1,41 +1,54 @@
 ---
 name: nestjs-testing
-description: Unit, service and end-to-end tests for a NestJS application with @nestjs/testing - Test.createTestingModule, mocking and overriding providers and global guards, Supertest against the real app, signing test users in, SSE, test databases, Vitest in ESM projects (Jest in CommonJS ones). Use when writing, running or fixing tests in a NestJS application.
+description: Integration tests for this project's NestJS API - the real app driven with Supertest against a real PostgreSQL that docker-compose.test.yml provides, with every dbmate migration applied, run by npm run test:integration, which also writes the HTML report. This project has no unit tests. Use when writing, running or fixing tests, or when a change to the API needs test coverage.
 license: MIT
 ---
 
-# Testing a NestJS app
+# Testing the API
 
-Docs: https://docs.nestjs.com/fundamentals/testing.md. Recipes, each run with Vitest on the scaffold's config: [testing.md](testing.md).
+**Only integration tests.** Every test is a `test/<feature>.e2e-spec.ts` that boots `AppModule` and sends HTTP requests to it. Never write a unit test: no `*.spec.ts`, no test that constructs a service, policy or repository with fake dependencies, also when the Nest docs, a generator or another skill suggests one. If a rule seems to need a unit test, reach it through the route that uses it.
 
-**Scope first.** When the task says how to test, do that. When it says nothing, cover the behaviour you changed with focused tests (a unit test for a policy or a service rule, one e2e test per new route and its main error) rather than broad e2e suites, and verify the rest by running the app.
+Recipes: [references/testing.md](references/testing.md). The existing example: `test/books.e2e-spec.ts`.
 
-## Pick the level
+## How a run works
 
-| What | How | Speed |
-| --- | --- | --- |
-| A policy, a pure function, a mapper | `new NotePolicy(fakeQuotas)`: no Nest at all | ms |
-| A service's rules | `Test.createTestingModule({ providers: [NotesService, { provide: NotesRepository, useValue: { findById: vi.fn() } }] })` | ms |
-| A service with the real policies | the above plus `imports: [AuthorizationModule.forRoot()]` and a stub `AuthenticationContext` | ms |
-| A route as clients see it | `imports: [AppModule]`, Supertest on `app.getHttpServer()`, a fresh database | 100s of ms |
+```bash
+npm run test:integration                                    # everything; npm test does the same
+npm run test:integration -- test/books.e2e-spec.ts          # one file
+npm run test:integration -- test/books.e2e-spec.ts -t trims # one test, by name
+npm run test:integration:report                             # opens the HTML report of the last run
+```
 
-## Runner
+1. `test/global-setup.ts` starts an empty PostgreSQL from `docker-compose.test.yml` (port 5433, in memory) and applies every file in `db/migrations/` with dbmate. Docker must be running. Nothing else needs starting, and the development database isn't touched.
+2. Vitest runs the test files one after another (`vitest.config.e2e.ts`), because they share that database.
+3. The run writes `test-report/`: the HTML report with code coverage, and `results.json`. Then the database is removed, also when tests fail.
 
-- Projects from `nest new` are ESM with **Vitest** (`globals: true`): `npm test` runs `src/**/*.spec.ts`, `npm run test:e2e` runs `test/**/*.e2e-spec.ts`. Mocks are `vi.fn()`/`vi.spyOn()`; relative imports end in `.js`. One file: `npx vitest run src/notes/notes.service.spec.ts`; one test: add `-t "name"`.
-- CommonJS projects use Jest (`jest.fn()`). Follow the project's `package.json`.
+CI runs the same command. A failure blocks the deploy, and for `main` the report is published to GitHub Pages. So:
 
-## Rules that save debugging time
+- **Finish with a full run.** A filtered run overwrites the report, with coverage of that part only.
+- **Write test names for someone reading the report**: what the API does (`rejects invalid input`), not which method is called.
+- Don't add a second test database, runner, config or reporter, and don't start containers from a test.
 
-- **The testing app doesn't run `main.ts`.** Pipes, filters, prefixes and versioning set there are missing in tests: put them in one `configureApp(app)` that `main.ts` and the tests both call, or register them as `APP_PIPE`/`APP_FILTER` providers.
-- **Module options are read when the module file is imported.** Set env variables (database path, secrets) in the Vitest config's `test.env`, or import `AppModule` dynamically after setting them.
-- **A global guard registered with `useClass` can't be replaced in tests.** Neither `.overrideGuard(ThrottlerGuard)` nor `.overrideProvider(ThrottlerGuard)` touches `{ provide: APP_GUARD, useClass: ThrottlerGuard }` (checked). Register it as `ThrottlerGuard` plus `{ provide: APP_GUARD, useExisting: ThrottlerGuard }`, then `.overrideProvider(ThrottlerGuard).useValue({ canActivate: () => true })` works. Or keep the guard and give tests a limit they won't reach.
-- **Sign users in cheaply.** Override `PasswordHasher` with `new PasswordHasher({ logN: 10 })` (the default costs ~0.3 s and 128 MiB per hash); mint a bearer token with `app.get(TokenService).issue(user.id)`; run service code as a user with `app.get(AuthenticationContext).run({ user }, fn)`. Keep one test that signs in through the real route.
-- **One database per test file.** Vitest runs files in parallel: a shared SQLite file or schema makes them interfere. Create a temporary file (or schema) per file, apply the migrations, delete it afterwards.
-- **No ports, no leftovers.** `await app.init()` and `request(app.getHttpServer())` need no port; `afterAll(() => app.close())` closes connections and timers. Leave no server or watcher running when you finish.
-- **Time-dependent code** (reminders, expiry, rate windows): inject a clock or the delay, rather than sleeping in tests.
-- **Test what the client sees** in e2e tests: status codes, bodies, headers. Assert the exact status the contract names (`expect(201)` on a create, `expect(200)` on a sign-in), which also catches `@Post()`'s default 201.
+## What to test
 
-## When tests fail to start
+For each route you add or change: the successful request, invalid input (400), a missing record (404), and, where they apply, no user (401), the wrong user (403 or 404) and a conflict (409). Assert the exact status and the body: `expect(201)` on a create and `expect(200)` on an action also catch `@Post()`'s default 201. Drive one resource through its life in one test, as the books test does, rather than writing one test per method.
 
-- `Nest can't resolve dependencies of NotesService (?)` in a unit test: the testing module lacks a provider. Add a `useValue` stub for it, or `useMocker(() => ({}))` for everything missing.
-- The app works but the test module doesn't: something is registered in `main.ts` only (see above), or env variables are read before the test sets them.
+The report's coverage shows which branches no request reached. Cover them with another request. If no request can reach a branch, question the branch.
+
+## Rules
+
+- **Real everything, except third parties.** The database, services, guards, pipes and hashing are the real ones. Replace a provider only when it calls a system outside this repository (email, payments, another company's API), with `.overrideProvider()` in that test file. Never mock a repository, a service or TypeORM.
+- **Tests share one database, and nothing cleans it between tests.** Create the rows a test needs, with unique values where a column is unique (`randomUUID()` in an email). Don't assert on a whole table: use `toContainEqual`, or look only at the rows of a user the test created. Never depend on another test's rows or on order, and never truncate tables.
+- **The schema comes from the migrations.** A failing migration fails the whole run before the first test. Never use `synchronize`, and never create tables in a test.
+- **Set up through the API** where a route exists. Use `app.get(DataSource).query(...)` only for state no route can produce: an admin role, an expired row.
+- **Time:** don't sleep and don't fake timers. Write the timestamp into the row (`now() - interval '2 days'`) and call the route.
+- **The tests don't run `main.ts`.** Pipes, filters and guards belong in `AppModule` as `APP_PIPE`, `APP_FILTER` and `APP_GUARD` providers, where the tests get them too.
+- **Environment variables** for tests go in `test.env` in `vitest.config.e2e.ts`. CI has no `api/.env`, so a required variable that's missing there passes locally and fails in CI.
+- **No ports, no leftovers.** `await app.init()` is enough for Supertest; `afterAll(() => app.close())` closes the database connections.
+
+## When a run fails to start
+
+- `Cannot connect to the Docker daemon`: Docker isn't running. Ask the user to start it. Don't work around it with mocks or another database.
+- `port is already allocated` on 5433: another run is active. Wait for it, or remove what an interrupted one left behind: `docker compose -f ../docker-compose.test.yml down --volumes`.
+- dbmate prints an SQL error: fix the migration, not the test (`nestjs-data`).
+- `Nest can't resolve dependencies of ...`: the app is broken too. Fix the module, not the test.
