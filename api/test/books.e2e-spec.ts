@@ -5,7 +5,7 @@ import { App } from 'supertest/types.js';
 import { AppModule } from '@/app.module.js';
 import type { Book, BookInput } from '@/shared/book.schema.js';
 
-// Needs the development database, with migrations applied.
+// Runs against the database in docker-compose.test.yml.
 describe('Books (e2e)', () => {
   let app: INestApplication<App>;
   const input: BookInput = {

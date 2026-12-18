@@ -20,6 +20,7 @@ lerna-debug.log*
 
 # Tests
 /coverage
+/test-report
 /.nyc_output
 
 # IDEs and editors
