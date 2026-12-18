@@ -7,7 +7,7 @@
 
 services:
   api:
-    image: ghcr.io/kahaav/hetzner-nestjs-nextjs-claude-template-api:${API_TAG:-latest}
+    image: ghcr.io/kahaav/hetzner-nestjs-vite-claude-template-api:${API_TAG:-latest}
     environment:
       DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}@postgres:5432/app
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
@@ -19,7 +19,7 @@ services:
   # Applies new SQL migrations from api/db/migrations (baked into the api image),
   # then exits. The api only starts if this succeeds.
   migrate:
-    image: ghcr.io/kahaav/hetzner-nestjs-nextjs-claude-template-api:${API_TAG:-latest}
+    image: ghcr.io/kahaav/hetzner-nestjs-vite-claude-template-api:${API_TAG:-latest}
     command: ["node_modules/.bin/dbmate", "--wait", "--no-dump-schema", "up"]
     environment:
       DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}@postgres:5432/app?sslmode=disable
