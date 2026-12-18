@@ -1,4 +1,4 @@
-name: API
+name: Workflow - NestJS Api
 
 # quality -> test -> build -> deploy. Each job runs only if the one before it succeeded.
 # The test report is published even when tests fail.
@@ -10,7 +10,6 @@ on:
     branches: ["**"]
     paths:
       - "api/**"
-      - "shared/**"
       - ".dockerignore"
       - "docker-compose.test.yml"
       - ".github/workflows/api.yml"
@@ -27,7 +26,7 @@ concurrency:
 
 jobs:
   # Fixes the api with ESLint and Prettier and commits the result to the branch if anything
-  # changed. Fails if lint errors remain that ESLint can't fix.
+  # changed. Fails if lint errors that ESLint can't fix or type errors remain.
   quality:
     name: Code quality assessment
     runs-on: ubuntu-latest
@@ -53,7 +52,7 @@ jobs:
 
       - run: npm ci
 
-      # Errors it can't fix must not stop the commit below; the last step reports them.
+      # Errors it can't fix must not stop the commit below; the lint step after it reports them.
       - run: npm run lint -- --fix || true
 
       - run: npm run format
@@ -67,11 +66,16 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit --all --message "Fix api code with ESLint and Prettier"
+            git pull --rebase # the web workflow may have pushed its fixes meanwhile
             git push
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - run: npm run lint
+
+      # Also when lint fails, so that one run reports both.
+      - run: npm run typecheck
+        if: ${{ !cancelled() }}
 
   test:
     name: Integration test

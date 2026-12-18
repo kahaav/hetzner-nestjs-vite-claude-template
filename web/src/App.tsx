@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import { createBook, deleteBook, getBooks, updateBook } from '@/api'
 import { BookForm } from '@/components/BookForm'
 import { BookTable } from '@/components/BookTable'
-import type { Book, BookInput } from '@/shared/book.schema'
+import type { BookResponseDto, BookRequestDto } from '@/dtos/book.dto'
 import './App.css'
 
 function App() {
-  const [books, setBooks] = useState<Book[]>()
-  const [editing, setEditing] = useState<Book>()
+  const [books, setBooks] = useState<BookResponseDto[]>()
+  const [editing, setEditing] = useState<BookResponseDto>()
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -27,7 +27,7 @@ function App() {
     }
   }
 
-  async function handleSave(input: BookInput) {
+  async function handleSave(input: BookRequestDto) {
     const saved = await save(
       editing ? updateBook(editing.id, input) : createBook(input),
     )

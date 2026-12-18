@@ -19,7 +19,7 @@ Nest has first-party packages for these, so check them before adding another lib
 - Running a scheduled job on one instance, and locks: [`@nestjs/locks`](https://docs.nestjs.com/reliability/locks.md). Processes that take days: [`@nestjs/workflows`](https://docs.nestjs.com/reliability/workflows.md).
 - Language models, tools and agents: [`@nestjs/ai`](https://docs.nestjs.com/ai/overview.md). MCP servers: [`@nestjs/mcp`](https://docs.nestjs.com/mcp/overview.md).
 
-Validation works with Zod, Valibot, ArkType or any other Standard Schema library, with no classes or decorator metadata: `StandardSchemaValidationPipe` with `@Body({ schema })` or `@Param('id', { schema })` (https://docs.nestjs.com/application/validation.md). `class-validator` still works, through `ValidationPipe`.
+This project validates with `class-validator` DTO classes, not Zod or another schema library: the global `ValidationPipe` in `src/app.module.ts` checks every parameter typed with a DTO class and drops properties the class doesn't have (https://docs.nestjs.com/application/validation.md). Import DTO classes in controllers with `import`, not `import type`, or nothing is validated. `nest build` documents the DTOs in OpenAPI through the `@nestjs/swagger` plugin, which only reads files ending in `.dto.ts`.
 
 `NodeAdapter` from `@nestjs/platform-node` is the fastest HTTP adapter, ahead of Fastify (https://docs.nestjs.com/http/performance.md).
 
@@ -29,7 +29,7 @@ Nest's packages are ESM only, and this project is ESM too: relative imports end 
 
 In this project, `src/main.ts` creates the app and listens on `PORT` (3000 by default), `src/app.module.ts` is the root module that imports the others, and `AppController` and `AppService` are samples. Unit tests sit beside the code as `*.spec.ts` and the integration tests are in `test/*.e2e-spec.ts`; Vitest runs them (`npm test`, `npm run test:integration`).
 
-Types from `@/shared` are the API contract, and only controllers and services use them. Repositories take and return entities only, and entities never implement or extend a shared type. The service converts between the two (see `src/books/books.service.ts`).
+Each feature keeps its request and response DTOs in `src/<feature>/dtos/`. They are the API contract, and only controllers and services use them. Repositories take and return entities only, and entities never implement or extend a DTO. The service converts between the two (see `src/books/books.service.ts`). The web app declares its own copies in `web/src/dtos/`, so update those when the contract changes.
 
 When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
 

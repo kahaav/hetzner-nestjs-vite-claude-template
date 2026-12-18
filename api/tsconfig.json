@@ -13,14 +13,9 @@
     "target": "ES2023",
     "sourceMap": true,
     "outDir": "./dist",
-    // The repository root, because ../shared is compiled too.
-    // The output is therefore dist/api/src and dist/shared.
-    "rootDir": "..",
     // `nest build` turns @/ imports into relative ones.
     "paths": {
-      "@/shared/*": ["../shared/*"],
-      "@/*": ["./src/*"],
-      "zod": ["./node_modules/zod/index.d.ts"] // for ../shared, which has no node_modules
+      "@/*": ["./src/*"]
     },
     "incremental": true,
     "skipLibCheck": true,

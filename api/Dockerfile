@@ -1,10 +1,9 @@
-# Build from the repository root, so that shared/ is included:
+# Build from the repository root, which is where .dockerignore is:
 #   docker build -f api/Dockerfile .
 FROM node:22-alpine AS build
 WORKDIR /app/api
 COPY api/package*.json ./
 RUN npm ci
-COPY shared ../shared
 COPY api .
 RUN npm run build && npm prune --omit=dev
 
@@ -17,4 +16,4 @@ COPY --from=build /app/api/dist ./dist
 COPY --from=build /app/api/db ./db
 USER node
 EXPOSE 3000
-CMD ["node", "dist/api/src/main.js"]
+CMD ["node", "dist/main.js"]

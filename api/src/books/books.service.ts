@@ -1,22 +1,23 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { BookEntity } from '@/books/book.entity.js';
 import { BooksRepository } from '@/books/books.repository.js';
-import type { Book, BookInput } from '@/shared/book.schema.js';
+import type { BookRequestDto } from '@/books/dtos/book-request.dto.js';
+import type { BookResponseDto } from '@/books/dtos/book-response.dto.js';
 
 @Injectable()
 export class BooksService {
   constructor(private readonly books: BooksRepository) {}
 
-  async findAll(): Promise<Book[]> {
+  async findAll(): Promise<BookResponseDto[]> {
     const entities = await this.books.findAll();
     return entities.map(toBook);
   }
 
-  async create(input: BookInput): Promise<Book> {
+  async create(input: BookRequestDto): Promise<BookResponseDto> {
     return toBook(await this.books.create(toEntity(input)));
   }
 
-  async update(id: number, input: BookInput): Promise<Book> {
+  async update(id: number, input: BookRequestDto): Promise<BookResponseDto> {
     const entity = toEntity(input);
     entity.id = id;
     const updated = await this.books.update(entity);
@@ -31,7 +32,7 @@ export class BooksService {
 }
 
 /** The id is left unset: the database generates it for new books. */
-function toEntity(input: BookInput): BookEntity {
+function toEntity(input: BookRequestDto): BookEntity {
   const entity = new BookEntity();
   entity.title = input.title;
   entity.author = input.author;
@@ -40,7 +41,7 @@ function toEntity(input: BookInput): BookEntity {
   return entity;
 }
 
-function toBook(entity: BookEntity): Book {
+function toBook(entity: BookEntity): BookResponseDto {
   return {
     id: entity.id,
     title: entity.title,

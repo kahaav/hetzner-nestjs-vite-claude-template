@@ -1,4 +1,4 @@
-import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
+import { Module, ValidationPipe } from '@nestjs/common';
 import { APP_PIPE } from '@nestjs/core';
 import { AppController } from '@/app.controller.js';
 import { AppService } from '@/app.service.js';
@@ -25,8 +25,12 @@ import { BooksModule } from '@/books/books.module.js';
   controllers: [AppController],
   providers: [
     AppService,
-    // Validates every parameter that declares a schema, e.g. @Body({ schema }).
-    { provide: APP_PIPE, useClass: StandardSchemaValidationPipe },
+    // Validates every parameter typed with a DTO class, drops the properties
+    // the class doesn't have and applies its @Transform() and @Type().
+    {
+      provide: APP_PIPE,
+      useValue: new ValidationPipe({ whitelist: true, transform: true }),
+    },
   ],
 })
 export class AppModule {}

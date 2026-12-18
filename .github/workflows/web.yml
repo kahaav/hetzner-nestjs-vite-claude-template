@@ -1,0 +1,64 @@
+name: Workflow - ViteJS Web
+
+# Only checks the code: Cloudflare Pages builds and deploys the web app on its own.
+# GitHub emails whoever pushed when a run fails (Settings > Notifications > Actions).
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "web/**"
+      - ".nvmrc"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+# One run at a time per branch. A new push replaces the running one.
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Fixes the web app with ESLint and Prettier and commits the result to the branch if anything
+  # changed. Fails if lint errors that ESLint can't fix or type errors remain.
+  quality:
+    name: Code quality assessment
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to push the fixes
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      # Errors it can't fix must not stop the commit below; the lint step after it reports them.
+      - run: npm run lint -- --fix || true
+
+      - run: npm run format
+
+      - name: Commit fixes
+        run: |
+          if git diff --quiet; then
+            echo "Nothing to fix."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --all --message "Fix web code with ESLint and Prettier"
+            git pull --rebase # the API workflow may have pushed its fixes meanwhile
+            git push
+          fi
+
+      - run: npm run lint
+
+      # Also when lint fails, so that one run reports both.
+      - run: npm run typecheck
+        if: ${{ !cancelled() }}

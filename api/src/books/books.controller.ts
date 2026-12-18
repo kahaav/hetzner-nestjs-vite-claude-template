@@ -8,37 +8,36 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { z } from 'zod';
-import { bookInputSchema, type BookInput } from '@/shared/book.schema.js';
 import { BooksService } from '@/books/books.service.js';
-
-const idSchema = z.coerce.number().pipe(z.int32().positive());
+import { BookParamsDto } from '@/books/dtos/book-params.dto.js';
+import { BookRequestDto } from '@/books/dtos/book-request.dto.js';
+import { BookResponseDto } from '@/books/dtos/book-response.dto.js';
 
 @Controller('books')
 export class BooksController {
   constructor(private readonly books: BooksService) {}
 
   @Get()
-  findAll() {
+  findAll(): Promise<BookResponseDto[]> {
     return this.books.findAll();
   }
 
   @Post()
-  create(@Body({ schema: bookInputSchema }) book: BookInput) {
+  create(@Body() book: BookRequestDto): Promise<BookResponseDto> {
     return this.books.create(book);
   }
 
   @Put(':id')
   update(
-    @Param('id', { schema: idSchema }) id: number,
-    @Body({ schema: bookInputSchema }) book: BookInput,
-  ) {
+    @Param() { id }: BookParamsDto,
+    @Body() book: BookRequestDto,
+  ): Promise<BookResponseDto> {
     return this.books.update(id, book);
   }
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id', { schema: idSchema }) id: number) {
+  remove(@Param() { id }: BookParamsDto): Promise<void> {
     return this.books.remove(id);
   }
 }

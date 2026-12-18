@@ -1,11 +1,11 @@
-import type { Book } from '@/shared/book.schema'
+import type { BookResponseDto } from '@/dtos/book.dto'
 
 type Props = {
-  books: Book[]
+  books: BookResponseDto[]
   /** This book can't be deleted while it is being edited. */
   editingId?: number
-  onEdit: (book: Book) => void
-  onDelete: (book: Book) => void
+  onEdit: (book: BookResponseDto) => void
+  onDelete: (book: BookResponseDto) => void
 }
 
 export function BookTable({ books, editingId, onEdit, onDelete }: Props) {

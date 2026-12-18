@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  resolve: { tsconfigPaths: true, dedupe: ['zod'] },
+  resolve: { tsconfigPaths: true },
   test: {
     globals: true,
     root: './',

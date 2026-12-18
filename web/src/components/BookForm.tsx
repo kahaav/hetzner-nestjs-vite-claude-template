@@ -1,11 +1,11 @@
 import type { SubmitEvent } from 'react'
-import type { Book, BookInput } from '@/shared/book.schema'
+import type { BookResponseDto, BookRequestDto } from '@/dtos/book.dto'
 
 type Props = {
   /** The book to edit. Without it, the form adds a new one. */
-  book?: Book
+  book?: BookResponseDto
   /** Returns whether the book was saved; the form is then cleared. */
-  onSave: (input: BookInput) => Promise<boolean>
+  onSave: (input: BookRequestDto) => Promise<boolean>
   onCancel: () => void
 }
 
@@ -25,10 +25,36 @@ export function BookForm({ book, onSave, onCancel }: Props) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <input name="title" aria-label="Title" placeholder="Title" defaultValue={book?.title} required />
-      <input name="author" aria-label="Author" placeholder="Author" defaultValue={book?.author} required />
-      <input name="pages" aria-label="Pages" placeholder="Pages" type="number" min="1" defaultValue={book?.pages} required />
-      <input name="publishedDate" aria-label="Published" type="date" defaultValue={book?.publishedDate} required />
+      <input
+        name="title"
+        aria-label="Title"
+        placeholder="Title"
+        defaultValue={book?.title}
+        required
+      />
+      <input
+        name="author"
+        aria-label="Author"
+        placeholder="Author"
+        defaultValue={book?.author}
+        required
+      />
+      <input
+        name="pages"
+        aria-label="Pages"
+        placeholder="Pages"
+        type="number"
+        min="1"
+        defaultValue={book?.pages}
+        required
+      />
+      <input
+        name="publishedDate"
+        aria-label="Published"
+        type="date"
+        defaultValue={book?.publishedDate}
+        required
+      />
       <button>{book ? 'Save' : 'Add'}</button>
       {book && (
         <button type="button" onClick={onCancel}>

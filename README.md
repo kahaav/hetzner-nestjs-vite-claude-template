@@ -107,18 +107,21 @@ opening `index.html` directly shows an empty page, because browsers block its sc
 
 For `main`, the latest report is also published to GitHub Pages: `https://<owner>.github.io/<repository>/test-report/`.
 
-### Linting and formatting (API)
+### Linting, formatting and type checking
 
-`npm ci` in `api/` installs a git pre-commit hook. It runs ESLint and Prettier on the staged API files only,
-fixes what it can, and stops the commit if lint errors remain. To check the whole API, run these from `api/`:
+Run these from `api/` or `web/`:
 
 ```sh
-npm run lint     # ESLint
-npm run format   # Prettier
+npm run lint        # ESLint
+npm run format      # Prettier
+npm run typecheck   # TypeScript
 ```
 
-On every push, GitHub Actions does the same for the whole API (see [How deploys work](#how-deploys-work)).
-If that changes any files, it commits them to the branch, so pull before you continue.
+`npm ci` in `api/` also installs a git pre-commit hook. It runs ESLint and Prettier on the staged API files only,
+fixes what it can, and stops the commit if lint errors remain.
+
+On every push, GitHub Actions runs all three for each app that changed (`.github/workflows/api.yml` and `web.yml`).
+If ESLint or Prettier changes any files, it commits them to the branch, so pull before you continue.
 
 ### 4. Start the frontend (in another terminal)
 
@@ -130,22 +133,19 @@ npm run dev
 
 Open http://localhost:5173.
 
-### Shared API models
+### Request and response models
 
-Request and response models are defined once, as Zod schemas in `shared/` (see `shared/book.schema.ts`).
-Both apps import them with the `@/shared` prefix:
+The API and the web app each define their own request and response DTOs, and share no code:
 
-```ts
-import { bookInputSchema } from '@/shared/book.schema.js'; // api (ESM needs the .js)
-import type { Book } from '@/shared/book.schema'; // web
-```
+- **API**: classes in the feature's `dtos/` folder (see `api/src/books/dtos/`), validated with
+  [class-validator](https://github.com/typestack/class-validator).
+- **Web**: plain types in `web/src/dtos/`.
 
-Files in `shared/` may import only `zod`, and each other by relative path ending in `.js`.
+Nothing checks that the two match, so when you change one, change the other.
 
 React components live in `web/src/components/` and are imported with `@/components`.
 
-In both apps, `@/` is the app's own `src/` folder (`@/app.module.js` in the API is `api/src/app.module.ts`),
-except `@/shared`, which is the `shared/` folder in the project root.
+In both apps, `@/` is the app's own `src/` folder (`@/app.module.js` in the API is `api/src/app.module.ts`).
 
 ---
 
@@ -153,9 +153,9 @@ except `@/shared`, which is the `shared/` folder in the project root.
 
 ### How deploys work
 
-- **API**: every push to `main` that changes `api/` or `shared/` is deployed automatically by
+- **API**: every push to `main` that changes `api/` is deployed automatically by
   `.github/workflows/api.yml`. Each step runs only if the one before it succeeded:
-  1. **Code quality**: fixes the code with ESLint and Prettier, and fails if lint errors remain.
+  1. **Code quality**: fixes the code with ESLint and Prettier, and fails if lint or type errors remain.
   2. **Integration tests**: the report is published to GitHub Pages, also when tests fail.
   3. **Build and deploy**: builds a Docker image, pushes it to GHCR and restarts it on the Hetzner server.
 
@@ -164,7 +164,8 @@ except `@/shared`, which is the `shared/` folder in the project root.
   which GitHub emails to whoever pushed. GitHub also emails them when a run fails (see your GitHub **Settings → Notifications → Actions**).
 - **Migrations**: before the API starts, the `migrate` service in `docker-compose.production.yml`
   applies any new migrations from the image. If a migration fails, the new API does not start.
-- **Frontend**: Cloudflare Pages deploys it on its own.
+- **Frontend**: Cloudflare Pages deploys it on its own. `.github/workflows/web.yml` checks the code quality
+  in the same way as for the API, but a failed check does not stop the deploy.
 
 ### One-time setup
 
