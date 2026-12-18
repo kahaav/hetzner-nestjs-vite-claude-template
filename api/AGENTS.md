@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Rules for both apps are in `../AGENTS.md`.
+
 ## NestJS
 
 This app's version of NestJS is likely newer than what you know. https://docs.nestjs.com/llms.txt indexes its documentation, with a markdown page per chapter.
@@ -29,7 +31,9 @@ Nest's packages are ESM only, and this project is ESM too: relative imports end 
 
 In this project, `src/main.ts` creates the app and listens on `PORT` (3000 by default), `src/app.module.ts` is the root module that imports the others, and `AppController` and `AppService` are samples. Unit tests sit beside the code as `*.spec.ts` and the integration tests are in `test/*.e2e-spec.ts`; Vitest runs them (`npm test`, `npm run test:integration`).
 
-Each feature keeps its request and response DTOs in `src/<feature>/dtos/`. They are the API contract, and only controllers and services use them. Repositories take and return entities only, and entities never implement or extend a DTO. The service converts between the two (see `src/books/books.service.ts`). The web app declares its own copies in `web/src/dtos/`, so update those when the contract changes.
+Each feature keeps its request and response DTOs in `src/<feature>/dtos/`. They are the API contract, and only controllers and services use them. Repositories take and return entities only, and entities never implement or extend a DTO. The service converts between the two (see `src/books/books.service.ts`).
+
+Migrations in `db/migrations/` are the only thing that changes the schema; TypeORM never does. When you add a column, add it in a new migration (`npm run db:new -- <name>`) and in the entity. Never edit a migration that has been deployed: fix it with a new one. Keep migrations backward compatible, because rolling back the API doesn't undo them: add columns and tables now, and drop old ones in a later release.
 
 When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
 
