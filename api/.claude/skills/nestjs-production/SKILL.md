@@ -6,7 +6,7 @@ license: MIT
 
 # Production setup for a NestJS app
 
-Each item is a first-party package or a built-in; install only what the app needs. Code for each, checked on Nest 12.5: [references/production.md](references/production.md).
+Each item is a first-party package or a built-in; install only what the app needs. Code for each, checked on Nest 12.5: [production.md](production.md).
 
 ## Configuration and secrets
 

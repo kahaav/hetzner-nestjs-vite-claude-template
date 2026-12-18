@@ -43,4 +43,4 @@ then `@InjectDrizzle() private readonly db: LibSQLDatabase` (type from the drive
 - **One Prisma client.** With Prisma, create one `PrismaService extends PrismaClient` provider, exported from one module, not a `new PrismaClient()` per service: each client has its own connection pool.
 - **Async drivers yield between statements**: two requests can interleave between a read and a write. Synchronous drivers (`better-sqlite3`) don't, which hides races in tests that would appear on PostgreSQL.
 
-Recipes, all run on the released packages: schemas and relations, migrations at startup or as a release step, a repository with owner-scoped queries, cursor paging and unique violations mapped to 409, transactions, testing: [references/data.md](references/data.md).
+Recipes, all run on the released packages: schemas and relations, migrations at startup or as a release step, a repository with owner-scoped queries, cursor paging and unique violations mapped to 409, transactions, testing: [data.md](data.md).

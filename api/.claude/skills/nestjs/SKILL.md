@@ -33,7 +33,7 @@ The scaffold comes with an `AGENTS.md`; read it in an existing project, along wi
 ## Layout and module system
 
 - `src/main.ts` bootstraps (`NestFactory.create(AppModule)`, global pipes, `app.listen(process.env.PORT ?? 3000)`); `src/app.module.ts` imports the feature modules.
-- One folder per feature: `src/notes/notes.module.ts`, `notes.controller.ts` (HTTP only), `notes.service.ts` (rules), a repository (queries), DTOs (`CreateNoteDto`) or schemas next to them. Share a provider by adding it to its module's `exports` and importing that module. Where code goes, how to split modules and what to avoid: `nestjs-feature`'s `references/structure.md`.
+- One folder per feature: `src/notes/notes.module.ts`, `notes.controller.ts` (HTTP only), `notes.service.ts` (rules), a repository (queries), DTOs (`CreateNoteDto`) or schemas next to them. Share a provider by adding it to its module's `exports` and importing that module. Where code goes, how to split modules and what to avoid: `nestjs-feature`'s `structure.md`.
 - Projects from `nest new` are ESM (`"type": "module"`), and Nest's packages are ESM only: relative imports end in `.js` (`import { NotesService } from './notes.service.js'`), there's no `__dirname` (use `import.meta.dirname`), tests use `vi.fn()`, not `jest.fn()`. Follow what an existing project uses.
 - Run through the Nest CLI or `tsc`, not `tsx`: `tsx` emits no decorator metadata, so providers injected by type arrive as `undefined`.
 - **Never `import type` a class you inject.** Dependency injection reads the constructor's parameter types at run time; a type-only import erases them, and the app stops at startup with `Nest can't resolve dependencies of the NotesService (?)`. Linters and auto-fixers (`consistent-type-imports`) make this change on their own. The opposite holds for plain types in decorated signatures (`Request` from express, `RawBodyRequest`): with `isolatedModules`, TypeScript requires `import type` there (error TS1272).
@@ -61,4 +61,4 @@ When a task says how to test, follow it. When it says nothing, cover the behavio
 - `nestjs-testing`: unit and e2e tests.
 - `nestjs-production`: config, logging, observability (NestJS Observe), health checks, rate limiting, OpenAPI, shutdown, deployment.
 
-More detail: [references/docs-map.md](references/docs-map.md) lists the docs chapter for each topic.
+More detail: [docs-map.md](docs-map.md) lists the docs chapter for each topic.

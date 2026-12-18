@@ -15,7 +15,7 @@ license: MIT
 - DTO classes end in `Dto` (`CreateNoteDto`), one per use case (create, update, response).
 - Never block the event loop: CPU-heavy work goes to a queue worker or `worker_threads`.
 
-All 49 conventions, with what to avoid: [references/structure.md](references/structure.md).
+All 49 conventions, with what to avoid: [structure.md](structure.md).
 
 ## The shape of a feature
 
@@ -47,7 +47,7 @@ Then add `NotesModule` to `AppModule`'s `imports`. `exports` only what other mod
 - Two modules importing each other: break the cycle (move the shared provider to a third module); `forwardRef(() => OtherModule)` is the last resort.
 - A provider injected by an interface or a config value needs a token: `{ provide: NOTES_REPO, useClass: SqlNotesRepository }` and `@Inject(NOTES_REPO)`.
 
-**Modules and providers that start but misbehave** (details: [references/modules.md](references/modules.md)):
+**Modules and providers that start but misbehave** (details: [modules.md](modules.md)):
 - A class listed in the `providers` of two modules is two instances with separate state. List it once, `export` it, import that module.
 - Call a module's `forRoot()` once, in the root module; feature modules import `forFeature()` or the module itself.
 - `Scope.REQUEST` spreads: everything that injects a request-scoped provider becomes request-scoped too (a new instance per request), lifecycle hooks (`onModuleInit`, ...) never run on them, and a `@Cron()` in such a class is never scheduled. (In a WebSocket gateway the scope is the connection, since Nest 12.) For per-request data, read it from the request or a context service (`AuthenticationContext`, `AsyncLocalStorage`) instead.
@@ -81,7 +81,7 @@ The pipe validates only parameters that declare a `schema` and answers 400. `z.o
 
 **class-validator DTOs**: `app.useGlobalPipes(new ValidationPipe({ whitelist: true }))`. `@IsOptional()` lets `null` through every other rule, so `{"title": null}` reaches the database: for a field that may be left out but not set to `null`, use `@ValidateIf((_, value) => value !== undefined)` in its place. `PartialType()` from `@nestjs/mapped-types` applies `@IsOptional()` too, unless you pass `{ skipNullProperties: false }`. Nested objects and arrays are validated only with `@ValidateNested()` plus `@Type(() => Address)` from class-transformer; without `@Type()` any value passes. Without `whitelist: true`, undeclared fields reach the handler: a body spread into an entity can set `ownerId` or `role` (mass assignment). `whitelist: true` strips them, silently, typos included; `forbidNonWhitelisted: true` answers 400 instead. (`z.object()` strips unknown keys by default.)
 
-Details and both styles side by side: [references/validation.md](references/validation.md).
+Details and both styles side by side: [validation.md](validation.md).
 
 ## Status codes and errors
 
@@ -89,7 +89,7 @@ Details and both styles side by side: [references/validation.md](references/vali
 - Throw Nest's exceptions (`NotFoundException`, `ConflictException`, `ForbiddenException`, ...) from services or controllers; anything else becomes a 500.
 - Path and query parameters are strings: `@Query('page') page: number` holds `"1"`, so `page + 1` is `"11"`. Convert with a schema (`z.coerce.number()`), `ParseIntPipe`/`ParseFloatPipe`, or `ValidationPipe({ transform: true })`.
 - `ParseIntPipe` answers 400 for a non-numeric id. If the contract says 404 there, `new ParseIntPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND })`.
-- Nest's error body is `{ statusCode, message, error }`. If the contract fixes another shape, add one global exception filter; it then also covers validation errors and guards' 401s, which are `HttpException`s too. See [references/http.md](references/http.md).
+- Nest's error body is `{ statusCode, message, error }`. If the contract fixes another shape, add one global exception filter; it then also covers validation errors and guards' 401s, which are `HttpException`s too. See [http.md](http.md).
 
 ## Routes and responses that surprise
 
@@ -98,7 +98,7 @@ Details and both styles side by side: [references/validation.md](references/vali
 - Express 5 parses query strings flat: `?filter[status]=done` gives the key `filter[status]`, not `{ filter: { status } }`. `app.set('query parser', 'extended')` brings nested objects back.
 - `ClassSerializerInterceptor` and `@Exclude()` strip fields only from class instances. A plain object (what most ORMs and Drizzle return) goes out whole, password hash included. Map to a response type, or return `new UserResponse(row)`.
 - A global interceptor that wraps responses (`map((data) => ({ data }))`) also wraps every SSE event and streamed chunk: skip those routes in it.
-- `@Catch()` with no argument catches `HttpException` too: a catch-all filter that always answers 500 turns every 400, 401 and 404 into a 500. Handle `HttpException` first (as the filter in `references/http.md` does), or extend `BaseExceptionFilter` and call `super.catch()` for what you don't handle.
+- `@Catch()` with no argument catches `HttpException` too: a catch-all filter that always answers 500 turns every 400, 401 and 404 into a 500. Handle `HttpException` first (as the filter in `http.md` does), or extend `BaseExceptionFilter` and call `super.catch()` for what you don't handle.
 - In a guard, `reflector.get(KEY, context.getHandler())` misses metadata set on the controller class: `reflector.getAllAndOverride(KEY, [context.getHandler(), context.getClass()])` reads both, the handler's first.
 - `CacheInterceptor` keys responses by URL: on a route that answers per user, the next user gets the first user's response. Override `trackBy()` to include the user, or don't cache such routes.
 - `app.useGlobalFilters(new X())`, `useGlobalPipes`, `useGlobalGuards` take instances made outside the container: no dependency injection, and the testing module doesn't see them. Register as `APP_FILTER`/`APP_PIPE`/`APP_GUARD` providers when they need services.
@@ -106,11 +106,11 @@ Details and both styles side by side: [references/validation.md](references/vali
 
 ## Server-Sent Events
 
-`@Sse('events')` on a handler that returns an `Observable<MessageEvent>`; release per-client resources in `finalize()`, which runs when the client disconnects. Guards run once, when the stream opens: a stream keeps its user after the token, API key or session is revoked, or the user is deleted. End it then: keep each open stream's credential id, and complete that stream (`takeUntil(revoked$)`) when the credential is revoked. It is easy to miss. Example in [references/http.md](references/http.md).
+`@Sse('events')` on a handler that returns an `Observable<MessageEvent>`; release per-client resources in `finalize()`, which runs when the client disconnects. Guards run once, when the stream opens: a stream keeps its user after the token, API key or session is revoked, or the user is deleted. End it then: keep each open stream's credential id, and complete that stream (`takeUntil(revoked$)`) when the credential is revoked. It is easy to miss. Example in [http.md](http.md).
 
 ## Cross-cutting HTTP concerns
 
-Request IDs, a global prefix with exceptions, API versioning, body size limits, raw bodies for webhook signatures, response headers, `@Res()` without losing interceptors: [references/http.md](references/http.md).
+Request IDs, a global prefix with exceptions, API versioning, body size limits, raw bodies for webhook signatures, response headers, `@Res()` without losing interceptors: [http.md](http.md).
 
 ## Before you finish
 

@@ -6,7 +6,7 @@ license: MIT
 
 # Testing a NestJS app
 
-Docs: https://docs.nestjs.com/fundamentals/testing.md. Recipes, each run with Vitest on the scaffold's config: [references/testing.md](references/testing.md).
+Docs: https://docs.nestjs.com/fundamentals/testing.md. Recipes, each run with Vitest on the scaffold's config: [testing.md](testing.md).
 
 **Scope first.** When the task says how to test, do that. When it says nothing, cover the behaviour you changed with focused tests (a unit test for a policy or a service rule, one e2e test per new route and its main error) rather than broad e2e suites, and verify the rest by running the app.
 

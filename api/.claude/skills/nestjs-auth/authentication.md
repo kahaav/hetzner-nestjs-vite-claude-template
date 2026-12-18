@@ -244,7 +244,7 @@ export class ApiKeysController {
 - `@CurrentSession()` on a key request is `{ keyId, expiresAt, method: 'api-key' }`: log `keyId` to know which key did what. Keys never satisfy `@Authenticate({ mfa: true })`.
 - Scopes or per-key limits: store them with the key, return them from `findKey()` through your own user or session shape, and check them in a policy.
 - A key in another header (`X-API-Key`) needs your own `AuthenticationProvider` that reads `this.header(context, 'x-api-key')`, looks the key up by its SHA-256, throws `AuthenticationError` when it's unknown, and returns `{ user, session: { keyId } }`.
-- Open event streams keep running after a key is revoked: end them (`nestjs-feature`, `references/http.md`, "Ending streams on revocation").
+- Open event streams keep running after a key is revoked: end them (`nestjs-feature`, `http.md`, "Ending streams on revocation").
 
 ## Reading the user
 
