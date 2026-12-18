@@ -1,7 +1,7 @@
 name: Workflow - NestJS Api
 
 # quality -> test -> build -> deploy. Each job runs only if the one before it succeeded.
-# The test report is published even when tests fail.
+# The test report is published last: after the deploy when tests pass, right away when they fail.
 # Branches other than main stop after the tests.
 # GitHub emails whoever pushed when a run fails (Settings > Notifications > Actions).
 
@@ -17,6 +17,10 @@ on:
 
 permissions:
   contents: read
+
+env:
+  API_DOCS_URL: https://api.template.aspensource.eu/api/docs
+  WEB_URL: https://template.aspensource.eu/
 
 # One run at a time per branch. A new push replaces the running one, except on main,
 # where it waits so that a deploy is never cut off.
@@ -84,7 +88,6 @@ jobs:
     timeout-minutes: 15
     outputs:
       report: ${{ steps.report.outputs.artifact_id }}
-      summary: ${{ steps.summary.outputs.summary }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -102,37 +105,6 @@ jobs:
       - run: npm run test:integration
         working-directory: api
 
-      - name: Summarize results
-        id: summary
-        if: ${{ !cancelled() && hashFiles('api/test-report/results.json') != '' }}
-        working-directory: api/test-report
-        run: |
-          {
-            echo "summary<<END_OF_SUMMARY"
-            jq -r '
-              "**Integration tests \(if .success then "passed ✅" else "failed ❌" end)**",
-              "",
-              "| Tests | |", "|---|---|",
-              "| Passed | \(.numPassedTests) |",
-              "| Failed | \(.numFailedTests) |",
-              "| Skipped | \(.numPendingTests + .numTodoTests) |",
-              "",
-              (.testResults[].assertionResults[] | select(.status == "failed") | "- ❌ `\(.fullName)`")
-            ' results.json
-            if [ -f coverage/coverage-summary.json ]; then
-              jq -r '
-                .total |
-                "",
-                "| Coverage | |", "|---|---|",
-                "| Statements | \(.statements.pct)% |",
-                "| Branches | \(.branches.pct)% |",
-                "| Functions | \(.functions.pct)% |",
-                "| Lines | \(.lines.pct)% |"
-              ' coverage/coverage-summary.json
-            fi
-            echo "END_OF_SUMMARY"
-          } >> "$GITHUB_OUTPUT"
-
       # The folder name is the path on the site: https://<owner>.github.io/<repository>/test-report/
       - if: ${{ !cancelled() && hashFiles('api/test-report/index.html') != '' }}
         run: mkdir site && mv api/test-report site/test-report
@@ -142,36 +114,6 @@ jobs:
         if: ${{ !cancelled() && hashFiles('site/test-report/index.html') != '' }}
         with:
           path: site
-
-  # Publishes the report, then emails the link and the main numbers to whoever pushed.
-  # Needs Settings > Pages > Source set to "GitHub Actions".
-  publish-report:
-    name: Publish test report
-    needs: test
-    if: ${{ !cancelled() && needs.test.outputs.report != '' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write # to comment on the commit
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}test-report/
-    steps:
-      - uses: actions/deploy-pages@v5
-        id: deploy
-
-      # GitHub emails a comment to the person it mentions.
-      - name: Comment on the commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SUMMARY: ${{ needs.test.outputs.summary }}
-          REPORT_URL: ${{ steps.deploy.outputs.page_url }}test-report/
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" --silent \
-            -f body="@$GITHUB_ACTOR $SUMMARY
-
-          [Open the full report]($REPORT_URL)"
 
   build:
     name: Build Docker image
@@ -219,3 +161,49 @@ jobs:
             docker compose -f docker-compose.production.yml pull api
             docker compose -f docker-compose.production.yml up -d
             docker image prune -f
+
+      # The step above succeeds once the container has started, even if the api then crashes.
+      - name: Wait until the API responds
+        run: >
+          curl --fail --silent --show-error --output /dev/null --max-time 10
+          --retry 12 --retry-delay 5 --retry-all-errors "$API_DOCS_URL"
+
+  # Publishes the report, then emails the links to whoever pushed.
+  # When tests pass it waits for the deploy, so the report always matches the running version.
+  # If the deploy fails, nothing is published.
+  # Needs Settings > Pages > Source set to "GitHub Actions".
+  publish-report:
+    name: Publish test report
+    needs: [test, deploy]
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.test.outputs.report != ''
+      && (needs.test.result == 'failure' || needs.deploy.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to comment on the commit
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}test-report/#/
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deploy
+
+      # GitHub emails a comment to the person it mentions.
+      - name: Comment on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT_URL: ${{ steps.deploy.outputs.page_url }}test-report/#/
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" --silent \
+            -f body="# Test report
+          [Open the full report]($REPORT_URL)
+
+          # Backend API documentation
+          $API_DOCS_URL
+
+          # Frontend
+          $WEB_URL
+
+          @$GITHUB_ACTOR"

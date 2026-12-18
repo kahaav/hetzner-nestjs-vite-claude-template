@@ -156,11 +156,14 @@ In both apps, `@/` is the app's own `src/` folder (`@/app.module.js` in the API 
 - **API**: every push to `main` that changes `api/` is deployed automatically by
   `.github/workflows/api.yml`. Each step runs only if the one before it succeeded:
   1. **Code quality**: fixes the code with ESLint and Prettier, and fails if lint or type errors remain.
-  2. **Integration tests**: the report is published to GitHub Pages, also when tests fail.
-  3. **Build and deploy**: builds a Docker image, pushes it to GHCR and restarts it on the Hetzner server.
+  2. **Integration tests**: if they fail, the report is published right away and nothing is deployed.
+  3. **Build and deploy**: builds a Docker image, pushes it to GHCR and restarts it on the Hetzner server,
+     then waits until the API responds.
+  4. **Publish test report**: publishes the report to GitHub Pages, so it always matches the running version.
+     If the deploy fails, no report is published.
 
   Other branches run only steps 1 and 2, without publishing the report.
-  After the tests on `main`, the job comments the main numbers and the report link on the commit,
+  With the report, the workflow comments links to the report, the API documentation and the frontend on the commit,
   which GitHub emails to whoever pushed. GitHub also emails them when a run fails (see your GitHub **Settings → Notifications → Actions**).
 - **Migrations**: before the API starts, the `migrate` service in `docker-compose.production.yml`
   applies any new migrations from the image. If a migration fails, the new API does not start.
@@ -191,6 +194,8 @@ In both apps, `@/` is the app's own `src/` folder (`@/app.module.js` in the API 
 **4. In Cloudflare Pages** (project settings), set:
 
 - `VITE_API_URL` = `https://<your API_DOMAIN>`
+
+**5. In `.github/workflows/api.yml`**, set `API_DOCS_URL` and `WEB_URL` to your own domains.
 
 ### Roll back the API
 

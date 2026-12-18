@@ -11,16 +11,13 @@ export default defineConfig({
     env: {
       DATABASE_URL: 'postgresql://postgres:postgres@localhost:5433/app_test',
     },
-    reporters: ['default', 'html', 'json'],
-    outputFile: {
-      html: './test-report/index.html',
-      json: './test-report/results.json', // for the summary in .github/workflows/api.yml
-    },
+    reporters: ['default', 'html'],
+    outputFile: { html: './test-report/index.html' },
     coverage: {
       enabled: true,
       include: ['src/**/*.ts'],
       exclude: ['**/*.spec.ts'],
-      reporter: ['text', 'html', 'json-summary'],
+      reporter: ['text', 'html'],
       // Inside the HTML report, which shows it under its coverage button.
       reportsDirectory: './test-report/coverage',
       reportOnFailure: true,
