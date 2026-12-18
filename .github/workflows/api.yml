@@ -88,6 +88,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       report: ${{ steps.report.outputs.artifact_id }}
+      summary: ${{ steps.summary.outputs.summary }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -104,6 +105,37 @@ jobs:
 
       - run: npm run test:integration
         working-directory: api
+
+      - name: Summarize results
+        id: summary
+        if: ${{ !cancelled() && hashFiles('api/test-report/results.json') != '' }}
+        working-directory: api/test-report
+        run: |
+          {
+            echo "summary<<END_OF_SUMMARY"
+            jq -r '
+              "**Integration tests \(if .success then "passed ✅" else "failed ❌" end)**",
+              "",
+              "| Tests | |", "|---|---|",
+              "| Passed | \(.numPassedTests) |",
+              "| Failed | \(.numFailedTests) |",
+              "| Skipped | \(.numPendingTests + .numTodoTests) |",
+              "",
+              (.testResults[].assertionResults[] | select(.status == "failed") | "- ❌ `\(.fullName)`")
+            ' results.json
+            if [ -f coverage/coverage-summary.json ]; then
+              jq -r '
+                .total |
+                "",
+                "| Coverage | |", "|---|---|",
+                "| Statements | \(.statements.pct)% |",
+                "| Branches | \(.branches.pct)% |",
+                "| Functions | \(.functions.pct)% |",
+                "| Lines | \(.lines.pct)% |"
+              ' coverage/coverage-summary.json
+            fi
+            echo "END_OF_SUMMARY"
+          } >> "$GITHUB_OUTPUT"
 
       # The folder name is the path on the site: https://<owner>.github.io/<repository>/test-report/
       - if: ${{ !cancelled() && hashFiles('api/test-report/index.html') != '' }}
@@ -168,7 +200,7 @@ jobs:
           curl --fail --silent --show-error --output /dev/null --max-time 10
           --retry 12 --retry-delay 5 --retry-all-errors "$API_DOCS_URL"
 
-  # Publishes the report, then emails the links to whoever pushed.
+  # Publishes the report, then emails the main numbers and the links to whoever pushed.
   # When tests pass it waits for the deploy, so the report always matches the running version.
   # If the deploy fails, nothing is published.
   # Needs Settings > Pages > Source set to "GitHub Actions".
@@ -194,16 +226,17 @@ jobs:
       - name: Comment on the commit
         env:
           GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ needs.test.outputs.summary }}
           REPORT_URL: ${{ steps.deploy.outputs.page_url }}test-report/#/
         run: |
           gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" --silent \
             -f body="# Test report
+          @$GITHUB_ACTOR $SUMMARY
+
           [Open the full report]($REPORT_URL)
 
           # Backend API documentation
           $API_DOCS_URL
 
           # Frontend
-          $WEB_URL
-
-          @$GITHUB_ACTOR"
+          $WEB_URL"

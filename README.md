@@ -163,7 +163,7 @@ In both apps, `@/` is the app's own `src/` folder (`@/app.module.js` in the API 
      If the deploy fails, no report is published.
 
   Other branches run only steps 1 and 2, without publishing the report.
-  With the report, the workflow comments links to the report, the API documentation and the frontend on the commit,
+  With the report, the workflow comments the main numbers and links to the report, the API documentation and the frontend on the commit,
   which GitHub emails to whoever pushed. GitHub also emails them when a run fails (see your GitHub **Settings → Notifications → Actions**).
 - **Migrations**: before the API starts, the `migrate` service in `docker-compose.production.yml`
   applies any new migrations from the image. If a migration fails, the new API does not start.
