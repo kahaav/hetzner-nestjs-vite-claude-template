@@ -1,6 +1,10 @@
 import type { BookResponseDto, BookRequestDto } from '@/dtos/book.dto'
 
-async function request<T>(method: string, path: string, body?: BookRequestDto) {
+const request = async <T>(
+  method: string,
+  path: string,
+  body?: BookRequestDto,
+) => {
   const response = await fetch(import.meta.env.VITE_API_URL + path, {
     method,
     headers: body && { 'Content-Type': 'application/json' },

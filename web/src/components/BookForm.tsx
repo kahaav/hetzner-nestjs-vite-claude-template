@@ -9,8 +9,8 @@ type Props = {
   onCancel: () => void
 }
 
-export function BookForm({ book, onSave, onCancel }: Props) {
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+export const BookForm = ({ book, onSave, onCancel }: Props) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)

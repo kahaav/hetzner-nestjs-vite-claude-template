@@ -32,16 +32,16 @@ export class BooksService {
 }
 
 /** The id is left unset: the database generates it for new books. */
-function toEntity(input: BookRequestDto): BookEntity {
+const toEntity = (input: BookRequestDto): BookEntity => {
   const entity = new BookEntity();
   entity.title = input.title;
   entity.author = input.author;
   entity.pages = input.pages;
   entity.publishedDate = input.publishedDate;
   return entity;
-}
+};
 
-function toBook(entity: BookEntity): BookResponseDto {
+const toBook = (entity: BookEntity): BookResponseDto => {
   return {
     id: entity.id,
     title: entity.title,
@@ -49,4 +49,4 @@ function toBook(entity: BookEntity): BookResponseDto {
     pages: entity.pages,
     publishedDate: entity.publishedDate,
   };
-}
+};

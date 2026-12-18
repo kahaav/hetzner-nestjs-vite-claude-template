@@ -6,16 +6,16 @@ const composeFile = resolve(
   '../../docker-compose.test.yml',
 );
 
-function compose(...args: string[]) {
+const compose = (...args: string[]) => {
   execFileSync(
     'docker',
     ['compose', '--progress', 'quiet', '-f', composeFile, ...args],
     { stdio: 'inherit' },
   );
-}
+};
 
 /** Runs once, before all test files: starts an empty database and migrates it. */
-export function setup() {
+export const setup = () => {
   teardown(); // an interrupted run may have left its database behind
   try {
     // Also starts postgres and waits until it is healthy.
@@ -24,9 +24,9 @@ export function setup() {
     teardown(); // Vitest doesn't call it when setup fails
     throw error;
   }
-}
+};
 
 /** Runs once, after all test files, also when tests fail. */
-export function teardown() {
+export const teardown = () => {
   compose('down', '--volumes');
-}
+};

@@ -5,7 +5,7 @@ import { BookTable } from '@/components/BookTable'
 import type { BookResponseDto, BookRequestDto } from '@/dtos/book.dto'
 import './App.css'
 
-function App() {
+const App = () => {
   const [books, setBooks] = useState<BookResponseDto[]>()
   const [editing, setEditing] = useState<BookResponseDto>()
   const [error, setError] = useState('')
@@ -15,7 +15,7 @@ function App() {
   }, [])
 
   /** Runs a change, then reloads the list. Returns whether it succeeded. */
-  async function save(change: Promise<unknown>) {
+  const save = async (change: Promise<unknown>) => {
     try {
       await change
       setBooks(await getBooks())
@@ -27,7 +27,7 @@ function App() {
     }
   }
 
-  async function handleSave(input: BookRequestDto) {
+  const handleSave = async (input: BookRequestDto) => {
     const saved = await save(
       editing ? updateBook(editing.id, input) : createBook(input),
     )

@@ -8,7 +8,7 @@ type Props = {
   onDelete: (book: BookResponseDto) => void
 }
 
-export function BookTable({ books, editingId, onEdit, onDelete }: Props) {
+export const BookTable = ({ books, editingId, onEdit, onDelete }: Props) => {
   if (books.length === 0) return <p>No books yet.</p>
 
   return (
