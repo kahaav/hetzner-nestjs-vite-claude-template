@@ -105,9 +105,7 @@ Your development database is not touched.
 Each run also writes an HTML report, with test results and code coverage, to `api/test-report/`. Open it with the command above:
 opening `index.html` directly shows an empty page, because browsers block its scripts on `file://`.
 
-On every push to `main` that changes the API, `.github/workflows/integration-tests.yml` runs the integration tests
-and publishes the report to GitHub Pages, also when tests fail: `https://<owner>.github.io/<repository>/`.
-To enable this, set **Settings → Pages → Source** to **GitHub Actions** once.
+For `main`, the latest report is also published to GitHub Pages: `https://<owner>.github.io/<repository>/test-report/`.
 
 ### Linting and formatting (API)
 
@@ -119,9 +117,8 @@ npm run lint     # ESLint
 npm run format   # Prettier
 ```
 
-On every push that changes `api/`, `.github/workflows/code-quality.yml` does the same for the whole API.
+On every push, GitHub Actions does the same for the whole API (see [How deploys work](#how-deploys-work)).
 If that changes any files, it commits them to the branch, so pull before you continue.
-The job fails if lint errors remain that ESLint can't fix.
 
 ### 4. Start the frontend (in another terminal)
 
@@ -156,9 +153,15 @@ except `@/shared`, which is the `shared/` folder in the project root.
 
 ### How deploys work
 
-- **API**: every push to `main` that changes `api/` is deployed automatically.
-  GitHub Actions builds a Docker image, pushes it to GHCR and restarts it on the Hetzner server.
-  See `.github/workflows/api-image.yml`.
+- **API**: every push to `main` that changes `api/` or `shared/` is deployed automatically by
+  `.github/workflows/api.yml`. Each step runs only if the one before it succeeded:
+  1. **Code quality**: fixes the code with ESLint and Prettier, and fails if lint errors remain.
+  2. **Integration tests**: the report is published to GitHub Pages, also when tests fail.
+  3. **Build and deploy**: builds a Docker image, pushes it to GHCR and restarts it on the Hetzner server.
+
+  Other branches run only steps 1 and 2, without publishing the report.
+  After the tests on `main`, the job comments the main numbers and the report link on the commit,
+  which GitHub emails to whoever pushed. GitHub also emails them when a run fails (see your GitHub **Settings → Notifications → Actions**).
 - **Migrations**: before the API starts, the `migrate` service in `docker-compose.production.yml`
   applies any new migrations from the image. If a migration fails, the new API does not start.
 - **Frontend**: Cloudflare Pages deploys it on its own.
@@ -182,7 +185,9 @@ except `@/shared`, which is the `shared/` folder in the project root.
 | `HETZNER_USER`    | SSH user                              |
 | `HETZNER_SSH_KEY` | Private SSH key for that user         |
 
-**3. In Cloudflare Pages** (project settings), set:
+**3. In GitHub** (Settings → Pages), set **Source** to **GitHub Actions**, for the test report.
+
+**4. In Cloudflare Pages** (project settings), set:
 
 - `VITE_API_URL` = `https://<your API_DOMAIN>`
 

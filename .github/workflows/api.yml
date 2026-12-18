@@ -1,0 +1,212 @@
+name: API
+
+# quality -> test -> build -> deploy. Each job runs only if the one before it succeeded.
+# The test report is published even when tests fail.
+# Branches other than main stop after the tests.
+# GitHub emails whoever pushed when a run fails (Settings > Notifications > Actions).
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "api/**"
+      - "shared/**"
+      - ".dockerignore"
+      - "docker-compose.test.yml"
+      - ".github/workflows/api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time per branch. A new push replaces the running one, except on main,
+# where it waits so that a deploy is never cut off.
+concurrency:
+  group: api-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  # Fixes the api with ESLint and Prettier and commits the result to the branch if anything
+  # changed. Fails if lint errors remain that ESLint can't fix.
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to push the fixes
+    env:
+      HUSKY: 0 # no git hooks in CI
+    defaults:
+      run:
+        working-directory: api
+    outputs:
+      # The commit with the fixes, which the next jobs test and deploy.
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+
+      # Errors it can't fix must not stop the commit below; the last step reports them.
+      - run: npm run lint -- --fix || true
+
+      - run: npm run format
+
+      - name: Commit fixes
+        id: commit
+        run: |
+          if git diff --quiet; then
+            echo "Nothing to fix."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --all --message "Fix api code with ESLint and Prettier"
+            git push
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - run: npm run lint
+
+  test:
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      report: ${{ steps.report.outputs.artifact_id }}
+      summary: ${{ steps.summary.outputs.summary }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.quality.outputs.sha }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+        working-directory: api
+
+      - run: npm run test:integration
+        working-directory: api
+
+      - name: Summarize results
+        id: summary
+        if: ${{ !cancelled() && hashFiles('api/test-report/results.json') != '' }}
+        working-directory: api/test-report
+        run: |
+          {
+            echo "summary<<END_OF_SUMMARY"
+            jq -r '
+              "**Integration tests \(if .success then "passed ✅" else "failed ❌" end)**",
+              "",
+              "| Tests | |", "|---|---|",
+              "| Passed | \(.numPassedTests) |",
+              "| Failed | \(.numFailedTests) |",
+              "| Skipped | \(.numPendingTests + .numTodoTests) |",
+              "",
+              (.testResults[].assertionResults[] | select(.status == "failed") | "- ❌ `\(.fullName)`")
+            ' results.json
+            if [ -f coverage/coverage-summary.json ]; then
+              jq -r '
+                .total |
+                "",
+                "| Coverage | |", "|---|---|",
+                "| Statements | \(.statements.pct)% |",
+                "| Branches | \(.branches.pct)% |",
+                "| Functions | \(.functions.pct)% |",
+                "| Lines | \(.lines.pct)% |"
+              ' coverage/coverage-summary.json
+            fi
+            echo "END_OF_SUMMARY"
+          } >> "$GITHUB_OUTPUT"
+
+      # The folder name is the path on the site: https://<owner>.github.io/<repository>/test-report/
+      - if: ${{ !cancelled() && hashFiles('api/test-report/index.html') != '' }}
+        run: mkdir site && mv api/test-report site/test-report
+
+      - uses: actions/upload-pages-artifact@v5
+        id: report
+        if: ${{ !cancelled() && hashFiles('site/test-report/index.html') != '' }}
+        with:
+          path: site
+
+  # Publishes the report, then emails the link and the main numbers to whoever pushed.
+  # Needs Settings > Pages > Source set to "GitHub Actions".
+  publish-report:
+    needs: test
+    if: ${{ !cancelled() && needs.test.outputs.report != '' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to comment on the commit
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}test-report/
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deploy
+
+      # GitHub emails a comment to the person it mentions.
+      - name: Comment on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ needs.test.outputs.summary }}
+          REPORT_URL: ${{ steps.deploy.outputs.page_url }}test-report/
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" --silent \
+            -f body="@$GITHUB_ACTOR $SUMMARY
+
+          [Open the full report]($REPORT_URL)"
+
+  build:
+    needs: [quality, test]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.quality.outputs.sha }}
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: api/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}-api:latest
+            ghcr.io/${{ github.repository }}-api:${{ needs.quality.outputs.sha }}
+
+  # Pulls the new image on the Hetzner server and restarts the api container.
+  # Needs repository secrets HETZNER_HOST, HETZNER_USER and HETZNER_SSH_KEY.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.HETZNER_HOST }}
+          username: ${{ secrets.HETZNER_USER }}
+          key: ${{ secrets.HETZNER_SSH_KEY }}
+          script: |
+            set -e
+            cd /opt/app
+            docker compose -f docker-compose.production.yml pull api
+            docker compose -f docker-compose.production.yml up -d
+            docker image prune -f

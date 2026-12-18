@@ -1,5 +1,5 @@
 # Production on Hetzner. The frontend is deployed separately to Cloudflare Pages.
-# The api image is built by .github/workflows/api-image.yml and pulled from GHCR.
+# The api image is built by .github/workflows/api.yml and pulled from GHCR.
 #
 # On the server, put this file, the Caddyfile and a .env (see .env.example) in one folder, then:
 #   docker compose -f docker-compose.production.yml pull
