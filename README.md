@@ -88,6 +88,41 @@ TypeORM never changes the schema: when you add a column, add it in a migration a
 
 Once a migration is deployed, don't edit it: fix mistakes with a new migration.
 
+### Run the API tests
+
+Run these from `api/`:
+
+```sh
+npm test                          # unit tests
+npm run test:integration          # integration tests, needs Docker
+npm run test:integration:report   # opens the HTML report of the last integration run
+```
+
+The integration tests (`api/test/*.e2e-spec.ts`) get their own empty database from `docker-compose.test.yml`.
+The command starts it on port 5433, applies the migrations, runs the tests and removes it again.
+Your development database is not touched.
+
+Each run also writes an HTML report, with test results and code coverage, to `api/test-report/`. Open it with the command above:
+opening `index.html` directly shows an empty page, because browsers block its scripts on `file://`.
+
+On every push to `main` that changes the API, `.github/workflows/integration-tests.yml` runs the integration tests
+and publishes the report to GitHub Pages, also when tests fail: `https://<owner>.github.io/<repository>/`.
+To enable this, set **Settings → Pages → Source** to **GitHub Actions** once.
+
+### Linting and formatting (API)
+
+`npm ci` in `api/` installs a git pre-commit hook. It runs ESLint and Prettier on the staged API files only,
+fixes what it can, and stops the commit if lint errors remain. To check the whole API, run these from `api/`:
+
+```sh
+npm run lint     # ESLint
+npm run format   # Prettier
+```
+
+On every push that changes `api/`, `.github/workflows/code-quality.yml` does the same for the whole API.
+If that changes any files, it commits them to the branch, so pull before you continue.
+The job fails if lint errors remain that ESLint can't fix.
+
 ### 4. Start the frontend (in another terminal)
 
 ```sh

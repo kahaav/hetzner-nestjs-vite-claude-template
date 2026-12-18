@@ -1,0 +1,36 @@
+# Throwaway database for the api's integration tests.
+# `npm run test:integration` in api/ starts and removes it (see api/test/global-setup.ts).
+
+# A separate project name, so that this never touches the development containers.
+name: hetzner-nestjs-vite-claude-template-test
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: app_test
+    ports:
+      - "127.0.0.1:5433:5432" # 5432 is the development database
+    tmpfs:
+      - /var/lib/postgresql/data # in memory: fast, and gone with the container
+    healthcheck:
+      # Over TCP, because the image's temporary init server only listens on the socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d app_test"]
+      interval: 1s
+      timeout: 5s
+      retries: 30
+
+  # Applies the migrations in api/db/migrations, then exits.
+  migrate:
+    image: ghcr.io/amacneil/dbmate:2
+    command: ["--no-dump-schema", "up"]
+    working_dir: /app
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app_test?sslmode=disable
+    volumes:
+      - ./api/db:/app/db:ro
+    depends_on:
+      postgres:
+        condition: service_healthy

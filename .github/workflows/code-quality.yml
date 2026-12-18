@@ -1,0 +1,57 @@
+name: Code quality
+
+# Fixes the api with ESLint and Prettier and commits the result to the branch if anything
+# changed. Fails if lint errors remain that ESLint can't fix.
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "api/**"
+      - ".github/workflows/code-quality.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write # to push the fixes
+
+concurrency:
+  group: code-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HUSKY: 0 # no git hooks in CI
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+
+      # Errors it can't fix must not stop the commit below; the last step reports them.
+      - run: npm run lint -- --fix || true
+
+      - run: npm run format
+
+      - name: Commit fixes
+        run: |
+          if git diff --quiet; then
+            echo "Nothing to fix."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --all --message "Fix api code with ESLint and Prettier"
+          git push
+
+      - run: npm run lint
