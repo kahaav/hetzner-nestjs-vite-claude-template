@@ -23,6 +23,8 @@ services:
     working_dir: /app
     environment:
       DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}@postgres:5432/app?sslmode=disable
+      # The migrations are the only schema definition; don't write db/schema.sql.
+      DBMATE_NO_DUMP_SCHEMA: "true"
     volumes:
       - ./api/db:/app/db
     depends_on:

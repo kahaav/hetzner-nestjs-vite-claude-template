@@ -1,9 +1,10 @@
 import { NestFactory } from '@nestjs/core';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-import { AppModule } from './app.module.js';
+import { AppModule } from '@/app.module.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.enableCors(); // the web app is served from another origin
 
   const config = new DocumentBuilder()
     .setTitle('Application API')

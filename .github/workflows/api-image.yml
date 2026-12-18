@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "api/**"
+      - "shared/**"
+      - ".dockerignore"
       - ".github/workflows/api-image.yml"
   workflow_dispatch:
 
@@ -26,7 +28,8 @@ jobs:
 
       - uses: docker/build-push-action@v6
         with:
-          context: ./api
+          context: .
+          file: api/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ github.repository }}-api:latest

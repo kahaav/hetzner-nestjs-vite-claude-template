@@ -8,6 +8,12 @@
     "allowArbitraryExtensions": true,
     "skipLibCheck": true,
 
+    "paths": {
+      "@/shared/*": ["../shared/*"],
+      "@/*": ["./src/*"],
+      "zod": ["./node_modules/zod"] /* for ../shared, which has no node_modules */
+    },
+
     /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,

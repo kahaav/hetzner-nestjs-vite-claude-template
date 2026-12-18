@@ -50,6 +50,7 @@ Postgres is now on `localhost:5432`.
 ```sh
 cd api
 npm ci
+npm run db:migrate
 npm run start:dev
 ```
 
@@ -82,7 +83,8 @@ CREATE TABLE users (
 DROP TABLE users;
 ```
 
-`db:migrate` also rewrites `api/db/schema.sql`, a dump of the full schema. Commit it with the migration.
+The API reads and writes tables through [TypeORM](https://typeorm.io) entities (see `api/src/books/book.entity.ts`).
+TypeORM never changes the schema: when you add a column, add it in a migration and in the entity.
 
 Once a migration is deployed, don't edit it: fix mistakes with a new migration.
 
@@ -95,6 +97,23 @@ npm run dev
 ```
 
 Open http://localhost:5173.
+
+### Shared API models
+
+Request and response models are defined once, as Zod schemas in `shared/` (see `shared/book.schema.ts`).
+Both apps import them with the `@/shared` prefix:
+
+```ts
+import { bookInputSchema } from '@/shared/book.schema.js'; // api (ESM needs the .js)
+import type { Book } from '@/shared/book.schema'; // web
+```
+
+Files in `shared/` may import only `zod`, and each other by relative path ending in `.js`.
+
+React components live in `web/src/components/` and are imported with `@/components`.
+
+In both apps, `@/` is the app's own `src/` folder (`@/app.module.js` in the API is `api/src/app.module.ts`),
+except `@/shared`, which is the `shared/` folder in the project root.
 
 ---
 
