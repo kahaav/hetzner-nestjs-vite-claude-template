@@ -1,75 +1,50 @@
-# React + TypeScript + Vite
+# Web
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React with Vite and TypeScript. Run all commands from `web/`.
 
-Currently, two official plugins are available:
+## Run it locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+You need **Node 22**, and the [API](../api/README.md#run-it-locally) running.
 
-## React Compiler
+**1. Create `web/.env`:**
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```env
+VITE_API_URL=http://localhost:3000
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+**2. Start it:**
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+```sh
+npm ci
+npm run dev
+```
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Open http://localhost:5173.
+
+## Structure
 
 ```
+src/components/    React components, one per file
+src/dtos/          request and response types of the API
+src/api.ts         all requests to the API
+```
+
+- `@/` is `src/`: import components with `@/components/BookForm`.
+- The API declares the same request and response models in `api/src/<feature>/dtos/`: when you change one, change the other.
+
+## Linting, formatting and type checking
+
+```sh
+npm run lint        # ESLint
+npm run format      # Prettier
+npm run typecheck   # TypeScript
+```
+
+On every push that changes `web/`, [`.github/workflows/web.yml`](../.github/workflows/web.yml) runs all three.
+If ESLint or Prettier changes any files, it commits them to the branch, so pull before you continue.
+
+## Deploy to production
+
+Cloudflare Pages builds and deploys the app on its own. A failed check in GitHub Actions does not stop the deploy.
+
+In the Cloudflare Pages project settings, set `VITE_API_URL` to `https://<your API_DOMAIN>`, the API's domain.

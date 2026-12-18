@@ -1,6 +1,7 @@
 # Local development: only the database runs in Docker.
 # The api and web run on the host with `npm run start:dev` / `npm run dev`.
-# Start with: docker compose -f docker-compose.development.yml up -d
+# `npm run start:dev` in api/ starts the database and takes it down again when it stops.
+# The db:* scripts start it too, and leave it running.
 
 services:
   postgres:
@@ -13,6 +14,12 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, because the image's temporary init server only listens on the socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d app"]
+      interval: 1s
+      timeout: 5s
+      retries: 30
     restart: unless-stopped
 
   # Runs dbmate on the api's SQL migrations in api/db/migrations.
@@ -28,7 +35,8 @@ services:
     volumes:
       - ./api/db:/app/db
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres_data:

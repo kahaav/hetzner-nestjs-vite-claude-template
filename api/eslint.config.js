@@ -16,6 +16,10 @@ const arrowFunctionsOnly = [
 export default defineConfig([
   globalIgnores(['dist', 'coverage', 'test-report', '.claude']),
   js.configs.recommended,
+  {
+    files: ['scripts/**/*.js'],
+    languageOptions: { globals: { console: 'readonly' } },
+  },
   { rules: { 'no-restricted-syntax': arrowFunctionsOnly } },
   {
     files: ['**/*.ts'],

@@ -6,4 +6,4 @@
 - In both apps, `@/` is that app's own `src/`.
 - Before finishing, run `npm run lint`, `npm run format` and `npm run typecheck` in each app you changed.
 
-See `README.md` for local setup, migration commands and deployment.
+See `api/README.md` and `web/README.md` for local setup and deployment, and `api/README.md` for migration commands.

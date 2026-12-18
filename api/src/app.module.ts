@@ -5,12 +5,13 @@ import { AppService } from '@/app.service.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BooksModule } from '@/books/books.module.js';
+import { validateEnv } from '@/config/env.js';
 
 @Module({
   imports: [
     // Reads api/.env locally. The production image has no .env file
     // and gets its settings from docker-compose.production.yml.
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
